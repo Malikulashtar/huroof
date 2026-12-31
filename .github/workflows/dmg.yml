@@ -1,11 +1,11 @@
 name: DMG
-# Builds the disk image on a Mac and tries the finished app. Start it by hand under Actions, or by changing the version.
+# Builds the disk image on a Mac, tries the finished app, and puts it under Releases if it works. Start it by hand under Actions, or by changing the version.
 on:
   workflow_dispatch:
   push:
     paths: ["Packaging/Info.plist", "Mac/**", ".github/workflows/dmg.yml"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   dmg:
     runs-on: macos-latest
@@ -22,6 +22,10 @@ jobs:
           perl -e 'alarm 240; exec @ARGV' /tmp/huroof/Huroof.app/Contents/MacOS/Huroof --self-test Test/pages.pdf tried/out.zip tried/app.png
           perl -e 'alarm 240; exec @ARGV' /tmp/huroof/Huroof.app/Contents/MacOS/Huroof --self-test Test/pages.pdf tried/none.zip tried/continued.png continue
           unzip -tq tried/out.zip
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: Huroof, path: "Huroof*.dmg\ntried"}
+      - name: Publish
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          V="v$(plutil -extract CFBundleShortVersionString raw Packaging/Info.plist)"
+          cp "Huroof $V.dmg" "Huroof-$V.dmg"; cp tried/app.png Huroof-on-a-Mac.png
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --target "$GITHUB_SHA" --title "Huroof $V" --notes "Download Huroof-$V.dmg, open it and drag Huroof to Applications. For Apple silicon and Intel Macs with macOS 14 or later. The first time, allow it under System Settings, Privacy & Security, Open Anyway."
+          gh release upload "$V" "Huroof-$V.dmg" Huroof-on-a-Mac.png --clobber

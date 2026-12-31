@@ -4,7 +4,7 @@ Takes the letters, marks and dots out of scanned Arabic handwriting and gives on
 
 ## Download the Mac app
 
-**[Download Huroof v1.0.dmg](https://github.com/Malikulashtar/huroof/raw/main/Huroof%20v1.0.dmg)** (Apple silicon and Intel Macs, macOS 14 or later)
+**[Download Huroof](https://github.com/Malikulashtar/huroof/releases/latest)**: choose the file that ends in `.dmg` (Apple silicon and Intel Macs, macOS 14 or later)
 
 1. Open the DMG and drag Huroof to Applications.
 2. Open Huroof. The first time, your Mac will say it cannot check the app, because it is not registered with Apple. Close that message.
@@ -25,7 +25,7 @@ Your work is kept between visits. Huroof was taught one hand (see `source/learn`
 
 The glyph lists are the text files in `source/lists`. After a change, run `python3 source/assemble.py` to rebuild `Huroof.html`.
 
-To make a new DMG, raise the version in `Packaging/Info.plist`, then double-click **Make DMG.command** on a Mac. GitHub also builds one and tries it out each time the version changes: open **Actions**, choose the newest DMG run and download **Huroof** at the bottom.
+To make a new DMG, raise the version in `Packaging/Info.plist`, then double-click **Make DMG.command** on a Mac. GitHub also builds one each time the version changes, tries it out, and puts it under **Releases** if it works.
 
 | Folder | Contents |
 |---|---|
