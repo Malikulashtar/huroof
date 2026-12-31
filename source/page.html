@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Huroof</title>
+<style>
+@font-face{font-family:"Sample";src:url(data:font/woff2;base64,@@FONT@@)}
+:root{color-scheme:light;--ground:#e9eeec;--panel:#fff;--soft:#f3f6f5;--line:#d3dcd9;--green:#0d5f52;--deep:#083f37;--tint:#d9ebe6;--ink:#14211e;--dim:#566762;--warn:#a8480f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:14px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;display:grid;grid-template:64px minmax(0,1fr)/minmax(0,1fr) 372px;overflow:hidden;user-select:none;-webkit-user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 15px;font-weight:500;white-space:nowrap}
+button:hover{border-color:var(--green);color:var(--green)}
+button.main{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}button.main:hover{background:var(--deep);border-color:var(--deep);color:#fff}
+button:disabled{opacity:.45;pointer-events:none}
+button.plain{background:none;border-color:transparent;color:var(--dim);padding:3px 8px;font-weight:500;font-size:12.5px}button.plain:hover{color:var(--green);background:var(--tint)}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+h1,h2,h3,p{margin:0}h2{font-size:16px;font-weight:600}p{color:var(--dim)}
+input[type=number],select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.push{margin-left:auto}
+.ar{font-family:"Sample","Geeza Pro","Noto Naskh Arabic",serif;direction:rtl}
+.seg{display:flex;gap:16px}.seg button{border:0;border-radius:0;background:none;padding:4px 0;color:var(--dim);box-shadow:inset 0 -2px transparent}.seg button:hover{color:var(--green)}.seg button[aria-pressed=true]{color:var(--green);font-weight:600;box-shadow:inset 0 -2px var(--green)}
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 24px;background:var(--green);color:#fff}
+header .word{font-size:20px;font-weight:600;letter-spacing:-.01em}.mark{font:28px/1 "Sample",serif;padding-bottom:7px;color:#a9d8cd}
+header button{background:none;border-color:#ffffff66;color:#fff}header button:hover{border-color:#fff;color:#fff;background:#ffffff1c}header button.main{background:#fff;border-color:#fff;color:var(--deep)}header button.main:hover{background:var(--tint);border-color:var(--tint);color:var(--deep)}header :focus-visible{outline-color:#fff}
+#say{margin:0 12px;color:#cfe6e0;font-size:13px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;flex:1}
+#top{flex-wrap:nowrap}#count{font-variant-numeric:tabular-nums;white-space:nowrap}.meter{display:none}
+/* start */
+#start{position:fixed;inset:64px 0 0;background:var(--panel);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);z-index:5}
+#spec{background:var(--tint);display:grid;place-items:center;overflow:hidden}#spec svg{width:min(76%,58vh);overflow:visible}#spec text{font-family:"Sample",serif}
+#form{overflow:auto;display:grid;align-content:center;justify-items:start;gap:26px;padding:32px clamp(24px,6vw,96px)}
+#form h1{font-size:clamp(28px,3.4vw,44px);line-height:1.12;font-weight:600;letter-spacing:-.022em;text-wrap:balance;max-width:14em}
+#drop{width:min(560px,100%);border-radius:16px;padding:24px;display:grid;justify-items:start;gap:10px;background:var(--soft);border:1.5px solid var(--line)}
+body.drag #drop{border-color:var(--green);background:var(--tint)}#drop strong{font-size:17px;font-weight:600}
+#files{display:grid;width:100%;max-height:170px;overflow:auto}#files:empty{display:none}#files div{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}#files span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ask{display:flex;align-items:center;gap:16px;font-size:16px;flex-wrap:wrap}.step{display:flex;align-items:center;gap:4px}.step button{width:36px;height:36px;padding:0;font-size:18px}.step output{width:40px;text-align:center;font-weight:600;font-size:20px;font-variant-numeric:tabular-nums}
+#form .big{font-size:16px;padding:11px 28px}
+/* list, on the right as Arabic is read */
+#side{grid-column:2;grid-row:2;background:var(--panel);border-left:1px solid var(--line);display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:16px 18px 12px}#tabs button{border-radius:10px;padding:7px 9px;text-align:left;display:grid;line-height:1.3;border-color:transparent;background:var(--soft);font-size:12.5px}#tabs small{color:var(--dim);font-weight:400;font-variant-numeric:tabular-nums}#tabs button[aria-selected=true]{background:var(--tint);color:var(--deep);border-color:var(--green)}
+#filt{padding:0 18px 10px;border-bottom:1px solid var(--line);font-size:13px}
+#list{overflow:auto;padding:16px 18px 28px;scrollbar-width:thin;direction:rtl}#list p{direction:ltr;text-align:left}
+.cells{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cell{position:relative;aspect-ratio:1;padding:0;background:var(--soft);border:1px solid transparent;border-radius:12px;display:grid;place-items:center;overflow:hidden}
+.cell .ar{font-size:30px;line-height:1;color:#7d8f8a}.cell.none{background:none;border:1px dashed var(--line)}.cell.none .ar{opacity:.5}
+.cell svg{width:100%;height:100%}.cell.done{background:var(--tint)}.cell.done svg path{fill:var(--deep)}
+.cell[aria-current=true]{border:2px solid var(--green)}
+/* one glyph */
+#main{grid-column:1;grid-row:2;overflow:auto;padding:24px 28px 40px;display:grid;grid-template-columns:minmax(240px,5fr) minmax(0,7fr);gap:28px;align-content:start;align-items:start}
+#head{position:sticky;top:0;display:grid;gap:14px}
+#hero{position:relative;aspect-ratio:1;background:var(--panel);border-radius:18px;overflow:hidden;display:grid;place-items:center}#hero svg{width:100%;height:100%;display:block}#hero .ar{font-size:110px;line-height:1.2;color:var(--line)}#hero small{position:absolute;left:16px;top:12px;color:var(--dim)}
+.title{display:flex;align-items:center;gap:14px}#gchar{font-size:34px;line-height:1.3;color:var(--green)}
+#gname{font-size:21px;letter-spacing:-.01em;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+#pane{display:grid;gap:14px}#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tile{background:var(--panel);border-radius:14px;overflow:hidden;display:grid;box-shadow:inset 0 0 0 1px var(--line)}
+.tile.on{box-shadow:inset 0 0 0 3px var(--green)}
+.tile>button.pic{position:relative;padding:0;border:0;border-radius:0;background:none;aspect-ratio:1;display:block;overflow:hidden}
+.tile svg{width:100%;height:100%;display:block}.tile .wait{position:absolute;left:12px;bottom:4px;color:var(--dim);font-size:12px}
+.tile .tick{position:absolute;right:11px;top:11px;padding:1px 9px;border-radius:99px;background:var(--green);color:#fff;display:none;font-size:12px;font-weight:600}.tile.on .tick{display:block}
+.tile .num{position:absolute;left:13px;top:9px;color:var(--dim);font-size:13px}
+.tile .un{position:absolute;right:12px;bottom:4px;color:var(--warn);font-size:12px;font-weight:600}
+.tile .foot{display:flex;align-items:center;padding:2px 6px 8px;flex-wrap:wrap}.tile .foot small{color:var(--dim);padding:0 7px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+.none-yet{background:var(--panel);border-radius:14px;padding:30px;display:grid;gap:12px;justify-items:start;grid-column:1/-1}
+/* dialogs */
+dialog{background:var(--panel);color:var(--ink);border:0;border-radius:18px;padding:22px;max-width:none;max-height:none;box-shadow:0 20px 60px #083f3740}dialog::backdrop{background:#083f3799}
+#ed,#pg{width:min(1180px,96vw);height:min(800px,94vh)}#ed[open]{display:grid;grid-template:auto minmax(0,1fr) auto/300px minmax(0,1fr);gap:16px}#pg[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px}
+#ecv{width:100%;height:100%;grid-column:2;grid-row:2;border:1px solid var(--line);border-radius:12px;touch-action:none;display:block;cursor:pointer}.edh{grid-column:1/-1}
+#eside{grid-column:1;grid-row:2;display:grid;align-content:start;gap:14px}#eprev{border:1px solid var(--line);border-radius:12px;aspect-ratio:1;width:100%}#eprev svg{width:100%;height:100%;display:block}
+#pbox{overflow:auto;border:1px solid var(--line);border-radius:12px}#pcv{width:100%;display:block;cursor:pointer}
+#sum{width:min(520px,92vw)}#sum ul{margin:8px 0;padding-left:18px;max-height:200px;overflow:auto;color:var(--dim)}#sum label{display:flex;justify-content:space-between;align-items:center;gap:10px}#sum .in{display:grid;gap:12px;margin:14px 0 18px}#sum .in button{justify-self:start}
+#sum input{width:96px}
+@media(max-width:1100px){body{grid-template-columns:minmax(0,1fr) 300px}#main{grid-template-columns:minmax(0,1fr)}#head{position:static}#hero{max-width:340px}}
+@media(max-width:760px){body{grid-template:auto minmax(0,1fr) 38vh/minmax(0,1fr)}header{flex-wrap:wrap;padding:10px 16px}#side{grid-column:1;grid-row:3;border:0;border-top:1px solid var(--line)}#start{grid-template-columns:1fr;top:0;padding-top:64px}#spec{display:none}#ed[open]{grid-template:auto minmax(0,1fr) auto auto/1fr}#ecv{grid-column:1}#eside{grid-row:3}#eprev{width:150px}}
+</style></head><body>
+<header><span class="word">Huroof</span><span class="mark ar" aria-hidden="true">حروف</span><span id="say" role="status">Starting…</span><button id="new" hidden>New pages…</button><span class="row" id="top" hidden><output id="count"></output><button id="fill" title="For every glyph you have not chosen yet, take its first variation. Unsure ones are left alone.">Fill the rest</button><button id="export" class="main">Export SVG…</button></span></header>
+<main id="main"><div id="head"><div id="hero"></div><div class="title"><div><h2 id="gname"></h2><p id="ginfo"></p></div><span class="ar push" id="gchar"></span></div><div class="row"><button id="prev" title="Previous glyph (←)">Previous</button><button id="next" title="Next glyph (→)">Next glyph</button><button id="add">Add from a page…</button></div></div>
+<div id="pane"><div class="seg" id="vseg"></div><div id="tiles"></div><div><button id="more" hidden></button></div></div></main>
+<nav id="side" aria-label="Glyphs"><div id="tabs" role="tablist"></div><div id="filt"><div class="seg" id="fseg"></div></div><div id="list"></div></nav>
+<div id="start"><div id="spec" aria-hidden="true"><svg viewBox="0 0 1000 1000"><rect x="2" y="2" width="996" height="996" fill="#fff" stroke="#0d5f52" stroke-width="3"/><path d="M-400 600H1400" stroke="#0d5f52" stroke-width="3" stroke-dasharray="4 14" stroke-linecap="round"/><text x="500" y="600" font-size="720" text-anchor="middle" fill="#083f37">ح</text></svg></div>
+<div id="form"><h1>Turn handwritten pages into glyphs</h1><div id="drop"><strong id="dt">Drop your PDFs here</strong><p id="dp">Scanned handwriting, 300 dpi or better. Your files stay on this computer.</p><div id="files"></div><button id="choose">Choose PDFs…</button><input type="file" id="file" multiple hidden accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"></div>
+<div class="ask"><label id="nl">How many variations of each glyph?</label><span class="step" role="group" aria-labelledby="nl"><button id="less" aria-label="Fewer">−</button><output id="n">5</output><button id="plus" aria-label="More">+</button></span></div>
+<div class="row"><button id="go" class="main big" disabled>Find the glyphs</button><button id="resume" class="big" hidden>Continue where you stopped</button></div><p id="lst"></p></div></div>
+<dialog id="pg"><div class="row"><h2 id="pt"></h2><p>Click the word or mark that holds it.</p><span class="row push"><button id="pp" aria-label="Previous page">‹</button><select id="ps" aria-label="Page"></select><button id="pn" aria-label="Next page">›</button><button id="px">Cancel</button></span></div><div id="pbox"><canvas id="pcv"></canvas></div></dialog>
+<dialog id="ed"><div class="edh row"><h2 id="et"></h2><span class="seg push" id="tseg"></span><button id="eu">Undo</button></div><canvas id="ecv"></canvas><div id="eside"><div id="eprev"></div><p id="eh"></p></div><div class="edh row"><span class="push"></span><button id="ex">Cancel</button><button id="es" class="main">Use this shape</button></div></dialog>
+<dialog id="sum"><h2 id="sh"></h2><p id="sp"></p><div class="in" id="si"><label>Size of the writing in the box <input type="number" id="sc" min="0.1" step="0.05"></label><label>Baseline, from the top <input type="number" id="sl" min="0" max="1000" step="1"></label><button id="sf">Fit to all the glyphs found</button></div><div id="sw"></div><div class="row"><button id="sx" class="push">Cancel</button><button id="sg" class="main">Save ZIP</button></div></dialog>
+<script id="wasm" type="application/octet-stream">@@WASM@@</script>
+<script id="pdfw" type="application/octet-stream">@@PDFW@@</script>
+<script id="hand" type="application/json">@@HAND@@</script>
+<script id="lists" type="application/json">@@LISTS@@</script>
+<script>@@PDFJS@@</script>
+<script>
+@@ENGINE@@
+@@NAMES@@
+@@FINDER@@
+@@GLYPH@@
+@@APP@@
+</script></body></html>

@@ -1,0 +1,79 @@
+# BASIC SHAPES WITHOUT DOTS (skeletons: isolated and connected forms)
+# Lines starting with # are notes. One glyph name per line.
+# Use the name exactly as written as the Photoshop layer name (lowercase/camelCase as shown).
+# Names follow the Glyphs app naming convention; check unusual ones in Glyphs (Glyph Info).
+# Dotted letters are built from these shapes plus a dot, so only the dotless skeleton is drawn.
+# Glyphs reuses one skeleton for several letters, for example:
+#   beh/teh/theh/noon/yeh .init and .medi  = behDotless-ar.init / .medi
+#   jeem/khah = hah-ar     |  feh = fehDotless-ar  |  qaf = qafDotless-ar (fina and isolated)
+#   thal = dal-ar          |  zain = reh-ar        |  dad = sad-ar  |  zah = tah-ar  |  ghain = ain-ar
+#   yeh (isolated and .fina) = alefMaksura-ar  |  noon (isolated and .fina) = noonghunna-ar
+#   tehMarbuta = heh-ar (isolated and .fina)
+
+# --- Dual-joining shapes: isolated, .init, .medi, .fina (no suffix = isolated) ---
+behDotless-ar
+behDotless-ar.init
+behDotless-ar.medi
+behDotless-ar.fina
+hah-ar
+hah-ar.init
+hah-ar.medi
+hah-ar.fina
+seen-ar
+seen-ar.init
+seen-ar.medi
+seen-ar.fina
+sad-ar
+sad-ar.init
+sad-ar.medi
+sad-ar.fina
+tah-ar
+tah-ar.init
+tah-ar.medi
+tah-ar.fina
+ain-ar
+ain-ar.init
+ain-ar.medi
+ain-ar.fina
+fehDotless-ar
+fehDotless-ar.init
+fehDotless-ar.medi
+fehDotless-ar.fina
+qafDotless-ar
+qafDotless-ar.init
+qafDotless-ar.medi
+qafDotless-ar.fina
+kaf-ar
+kaf-ar.init
+kaf-ar.medi
+kaf-ar.fina
+lam-ar
+lam-ar.init
+lam-ar.medi
+lam-ar.fina
+meem-ar
+meem-ar.init
+meem-ar.medi
+meem-ar.fina
+heh-ar
+heh-ar.init
+heh-ar.medi
+heh-ar.fina
+
+# --- Right-joining shapes: isolated, .fina ---
+alef-ar
+alef-ar.fina
+dal-ar
+dal-ar.fina
+reh-ar
+reh-ar.fina
+waw-ar
+waw-ar.fina
+
+# --- Other shapes ---
+alefMaksura-ar
+alefMaksura-ar.fina
+noonghunna-ar
+noonghunna-ar.fina
+hamza-ar
+kashida-ar

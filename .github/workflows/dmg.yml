@@ -1,0 +1,27 @@
+name: DMG
+# Builds the disk image on a Mac and tries the finished app. Start it by hand under Actions, or by changing the version.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["Packaging/Info.plist", "Mac/**", ".github/workflows/dmg.yml"]
+permissions:
+  contents: read
+jobs:
+  dmg:
+    runs-on: macos-14
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: bash "Make DMG.command"
+      - name: Try the app from the disk image
+        run: |
+          hdiutil attach Huroof*.dmg -mountpoint /tmp/huroof -nobrowse -quiet
+          codesign --verify --deep --strict /tmp/huroof/Huroof.app && lipo -archs /tmp/huroof/Huroof.app/Contents/MacOS/Huroof
+          mkdir -p tried
+          perl -e 'alarm 240; exec @ARGV' /tmp/huroof/Huroof.app/Contents/MacOS/Huroof --self-test Test/pages.pdf tried/out.zip tried/app.png
+          perl -e 'alarm 240; exec @ARGV' /tmp/huroof/Huroof.app/Contents/MacOS/Huroof --self-test Test/pages.pdf tried/none.zip tried/continued.png continue
+          unzip -tq tried/out.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: Huroof, path: "Huroof*.dmg\ntried"}

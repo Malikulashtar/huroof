@@ -1,0 +1,110 @@
+# BASE SHAPES FOR LIGATURES WITHOUT DOTS
+# Lines starting with # are notes. One glyph name per line.
+# Use the name exactly as written as the Photoshop layer name (lowercase/camelCase as shown).
+# Names follow the Glyphs app naming convention; check unusual ones in Glyphs (Glyph Info).
+# Pattern: <first>_<second>-ar.<form>, using the dotless skeleton names from 04_basic_shapes.txt.
+# Form = position of the whole ligature: .init (word start), .medi (connected both sides),
+# .fina (connected to the previous letter, word end); no suffix = isolated.
+# This is a starting list built from the standard Arabic ligature families, not every combination is needed.
+# Draw only the ones that appear in the client's scans. Dots are added afterwards from 03_dots.txt.
+
+# --- lam-alef (no dots in the base; hamza versions add a mark) ---
+lam_alef-ar
+lam_alef-ar.fina
+
+# --- behDotless (beh, teh, theh, noon, yeh) ---
+behDotless_hah-ar.init
+behDotless_hah-ar.medi
+behDotless_meem-ar.init
+behDotless_meem-ar.medi
+behDotless_heh-ar.init
+behDotless_heh-ar.medi
+behDotless_reh-ar
+behDotless_reh-ar.fina
+behDotless_noonghunna-ar
+behDotless_noonghunna-ar.fina
+behDotless_alefMaksura-ar
+behDotless_alefMaksura-ar.fina
+
+# --- hah (jeem, khah) ---
+hah_meem-ar.init
+hah_meem-ar.medi
+hah_alefMaksura-ar
+hah_alefMaksura-ar.fina
+
+# --- seen (sheen) ---
+seen_hah-ar.init
+seen_hah-ar.medi
+seen_meem-ar.init
+seen_meem-ar.medi
+seen_heh-ar.init
+seen_heh-ar.medi
+seen_reh-ar
+seen_reh-ar.fina
+
+# --- sad (dad) ---
+sad_hah-ar.init
+sad_hah-ar.medi
+sad_meem-ar.init
+sad_meem-ar.medi
+sad_reh-ar
+sad_reh-ar.fina
+sad_alefMaksura-ar
+sad_alefMaksura-ar.fina
+
+# --- tah (zah) ---
+tah_hah-ar.init
+tah_hah-ar.medi
+tah_meem-ar.init
+tah_meem-ar.medi
+tah_alefMaksura-ar
+tah_alefMaksura-ar.fina
+
+# --- ain (ghain) ---
+ain_hah-ar.init
+ain_hah-ar.medi
+ain_meem-ar.init
+ain_meem-ar.medi
+ain_alefMaksura-ar
+ain_alefMaksura-ar.fina
+
+# --- fehDotless (feh, qaf) ---
+fehDotless_hah-ar.init
+fehDotless_hah-ar.medi
+fehDotless_meem-ar.init
+fehDotless_meem-ar.medi
+fehDotless_alefMaksura-ar
+fehDotless_alefMaksura-ar.fina
+
+# --- kaf ---
+kaf_lam-ar.init
+kaf_lam-ar.medi
+kaf_meem-ar.init
+kaf_meem-ar.medi
+kaf_alef-ar
+kaf_alef-ar.fina
+
+# --- lam ---
+lam_hah-ar.init
+lam_hah-ar.medi
+lam_meem-ar.init
+lam_meem-ar.medi
+lam_heh-ar.init
+lam_heh-ar.medi
+lam_alefMaksura-ar
+lam_alefMaksura-ar.fina
+
+# --- meem ---
+meem_hah-ar.init
+meem_hah-ar.medi
+meem_meem-ar.init
+meem_meem-ar.medi
+meem_alef-ar
+meem_alef-ar.fina
+
+# --- heh ---
+heh_meem-ar.init
+heh_meem-ar.medi
+
+# --- Three-letter ligature ---
+lam_lam_heh-ar

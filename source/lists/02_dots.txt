@@ -1,0 +1,21 @@
+# DOTS (Arabic dots, drawn separately from letters)
+# Lines starting with # are notes. One glyph name per line.
+# Use the name exactly as written as the Photoshop layer name (lowercase/camelCase as shown).
+# Names follow the Glyphs app naming convention; check unusual ones in Glyphs (Glyph Info).
+
+# --- Core dots (used by the standard letters) ---
+dotabove-ar
+dotbelow-ar
+dotcenter-ar
+twodotshorizontalabove-ar
+twodotshorizontalbelow-ar
+threedotsupabove-ar
+threedotsdownbelow-ar
+
+# --- Extended dots (extended-Arabic letters; use only if the client's text needs them) ---
+twodotsverticalabove-ar
+twodotsverticalbelow-ar
+threedotsdownabove-ar
+threedotsupbelow-ar
+fourdotsabove-ar
+fourdotsbelow-ar

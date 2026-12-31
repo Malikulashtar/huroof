@@ -1,0 +1,7 @@
+// Every pick, cut out again from its seeds and cuts alone, must give the same ink as the segments it stands for.
+const W=require('worker_threads'),F=require(__dirname+'/../finder.js')(),G=require(__dirname+'/../glyph.js')(),N=require(__dirname+'/../names.js'),fs=require('fs'),S=(process.env.WORK+'/');
+const idx=JSON.parse(fs.readFileSync(S+'raw/index.json')),L=__dirname+'/../lists/',want=fs.readdirSync(L).flatMap(f=>N.readList(fs.readFileSync(L+f,'utf8')).map(x=>x.name));
+if(W.isMainThread){let n=0,bad=[],t=0,cl=0,lv=0;for(let i=0;i<4;i++)new W.Worker(__filename,{workerData:idx[[1,9,14,25][i]]}).on('message',m=>{t+=m.t;bad.push(...m.bad);cl+=m.unclean;if(++n===4)console.log('picks',t,'wrong ink',bad.length,bad.slice(0,8),'cuts without a clean side',cl)})}
+else{const[k,w,h]=W.workerData,P=F.page(fs.readFileSync(S+'raw/'+k),w,h),M=JSON.parse(fs.readFileSync('full.json')),K=JSON.parse(fs.readFileSync('markmodel.json'));const o={t:0,bad:[],unclean:0};
+ for(const g of F.find(P,M,K,want,N.lettersOf)){if(g.id==null||g.s>.3)continue;const c=P.parts[g.id];const C=G.cutout(P,{seeds:F.seeds(c).slice(g.i,g.j).flat(),base:c.base,cuts:c.cuts.map(q=>[c.x+q.x+.5,c.y+q.y0-.5,c.x+q.x+.5,c.y+q.y1+.5])});o.t++;let a=0,b=0;for(let y=0;y<c.h;y++)for(let x=0;x<c.w;x++){const i=y*c.w+x;if(!c.m[i])continue;const s=c.side[i]>=g.i&&c.side[i]<g.j,q=C&&C.on[(y+c.y-C.Y)*C.w+x+c.x-C.X];if(s||q){b++;if(s&&q)a++}}if(a/b<.9)o.bad.push(k+' '+g.name+' '+(a/b).toFixed(2));o.unclean+=C?C.live.filter(l=>!l.side).length:0}
+ W.parentPort.postMessage(o)}

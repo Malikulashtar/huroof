@@ -1,0 +1,41 @@
+# NUMERALS (Arabic-Indic, Persian/Urdu and Western digits)
+# Lines starting with # are notes. One glyph name per line.
+# Use the name exactly as written as the Photoshop layer name (lowercase/camelCase as shown).
+# Names follow the Glyphs app naming convention; check unusual ones in Glyphs (Glyph Info).
+# Draw only the set(s) the client's text uses. Digits are isolated shapes: no .init/.medi/.fina forms.
+
+# --- Arabic-Indic digits (U+0660 to U+0669):  ٠ ١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩ ---
+zero-ar
+one-ar
+two-ar
+three-ar
+four-ar
+five-ar
+six-ar
+seven-ar
+eight-ar
+nine-ar
+
+# --- Persian / Urdu digits (U+06F0 to U+06F9; 4, 5, 6 and 7 look different from Arabic-Indic) ---
+zero-persian
+one-persian
+two-persian
+three-persian
+four-persian
+five-persian
+six-persian
+seven-persian
+eight-persian
+nine-persian
+
+# --- Western digits (often called 'Arabic numerals' in English): 0 1 2 3 4 5 6 7 8 9 ---
+zero
+one
+two
+three
+four
+five
+six
+seven
+eight
+nine

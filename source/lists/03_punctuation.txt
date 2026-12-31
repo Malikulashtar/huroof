@@ -1,0 +1,74 @@
+# PUNCTUATION (Arabic and English)
+# Lines starting with # are notes. One glyph name per line.
+# Use the name exactly as written as the Photoshop layer name (lowercase/camelCase as shown).
+# Names follow the Glyphs app naming convention; check unusual ones in Glyphs (Glyph Info).
+
+# --- Arabic punctuation and symbols ---
+comma-ar
+semicolon-ar
+question-ar
+fullstop-ar
+percent-ar
+decimalseparator-ar
+thousandsseparator-ar
+asterisk-ar
+ornateleftparenthesis-ar
+ornaterightparenthesis-ar
+endofayah-ar
+
+# --- English: sentence punctuation ---
+period
+comma
+colon
+semicolon
+ellipsis
+exclam
+question
+exclamdown
+questiondown
+
+# --- English: quotes ---
+quotesingle
+quotedbl
+quoteleft
+quoteright
+quotedblleft
+quotedblright
+quotesinglbase
+quotedblbase
+guillemetleft
+guillemetright
+guilsinglleft
+guilsinglright
+
+# --- English: dashes and hyphens ---
+hyphen
+endash
+emdash
+
+# --- English: brackets ---
+parenleft
+parenright
+bracketleft
+bracketright
+braceleft
+braceright
+
+# --- English: other symbols ---
+slash
+backslash
+bar
+brokenbar
+ampersand
+at
+numbersign
+percent
+asterisk
+underscore
+bullet
+periodcentered
+degree
+section
+paragraph
+dagger
+daggerdbl

@@ -1,0 +1,32 @@
+# MARKS (Arabic combining marks)
+# Lines starting with # are notes. One glyph name per line.
+# Use the name exactly as written as the Photoshop layer name (lowercase/camelCase as shown).
+# Names follow the Glyphs app naming convention; check unusual ones in Glyphs (Glyph Info).
+
+# skip the Lines starting with # sign 
+
+# --- Vowel marks ---
+fatha-ar
+damma-ar
+kasra-ar
+# fathatan-ar
+dammatan-ar
+# kasratan-ar
+sukun-ar
+shadda-ar
+
+# --- Hamza, madda and other marks ---
+maddaabove-ar
+hamzaabove-ar  # small hamza
+# hamzabelow-ar
+alefabove-ar   # kharo alef
+tahabove-ar    # small toi
+
+# --- Shadda combinations ---
+# shaddaFatha-ar
+# shaddaDamma-ar
+# shaddaKasra-ar
+# shaddaFathatan-ar
+# shaddaDammatan-ar
+# shaddaKasratan-ar
+# shaddaAlefabove-ar
