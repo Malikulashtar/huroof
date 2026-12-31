@@ -15,7 +15,7 @@ final class Updater: NSObject {
     /// Version that is waiting next to this one. It takes its place when the app closes.
     private var ready: String?
     /// Open again after closing.
-    private var restarts = false
+    private(set) var restarts = false
     private let installer = UpdateInstaller(bundle: Bundle.main.bundleURL)
     private var timer: Timer?
     private var lastCheck = Date.distantPast

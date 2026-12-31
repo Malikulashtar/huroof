@@ -27,6 +27,8 @@ Huroof was taught one hand (see `source/learn`), so other hands work less well. 
 
 - **Batch › Add pages** reads more pages into the same batch. What you chose stays.
 - **Batch › New batch** starts over, and **Save as** (⇧⌘S) keeps a second copy. If the open batch has changes that are not saved, Huroof asks first.
+- Closing Huroof with changes that are not saved asks first too.
+- **Batch › Find the glyphs again** reads the pages once more, for example after you corrected some by hand. What you chose stays.
 - The batch you had open also comes back by itself: choose **Continue** on the start screen.
 
 ## Updates

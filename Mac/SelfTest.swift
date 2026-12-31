@@ -42,7 +42,19 @@ final class SelfTest {
         } catch { print("SELF-TEST FAILED:", (error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error); failed = true }
         if let image = try? await web.takeSnapshot(configuration: nil), let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) { try? png.write(to: picture) }
         fflush(stdout)
-        exit(failed ? 1 : 0)
+        if failed || again { exit(failed ? 1 : 0) }
+        // Closing with changes asks: Cancel stays, then Save saves and closes.
+        do {
+            _ = try await web.callAsyncJavaScript("choose('waw-ar',visible('waw-ar').list[2]);await wait(300)", arguments: [:], in: nil, contentWorld: .page)
+            app.answers = [1, 0]
+            NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0.1, inModes: [.common])
+            try await Task.sleep(nanoseconds: 3_000_000_000)
+            print("SELF-TEST OK: Cancel stays open"); fflush(stdout)
+            NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0.1, inModes: [.common])
+            try await Task.sleep(nanoseconds: 30_000_000_000)
+        } catch { print(error) }
+        print("SELF-TEST FAILED: it did not close"); fflush(stdout)
+        exit(1)
     }
 }
 

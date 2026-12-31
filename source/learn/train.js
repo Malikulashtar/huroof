@@ -1,6 +1,6 @@
-const FL=require(__dirname+'/../finder.js'),F=FL(),N=require(__dirname+'/../names.js'),fs=require('fs'),S=(process.env.WORK+'/');
+const FL=require('../finder.js'),F=FL(),N=require('../names.js'),fs=require('fs'),S=process.env.WORK+'/';
 const T=JSON.parse(fs.readFileSync('text.json')),idx=JSON.parse(fs.readFileSync(S+'raw/index.json'));
-const known=new Set(['04_basic_shapes','05_ligature_bases'].flatMap(f=>N.readList(fs.readFileSync(__dirname+'/../lists/'+f+'.txt','utf8'))).map(x=>x.name));
+const known=new Set(['04_basic_shapes','05_ligature_bases'].flatMap(f=>N.readList(fs.readFileSync(require('path').join(__dirname,'../lists')+'/'+f+'.txt','utf8'))).map(x=>x.name));
 // letter → [joined class, final/isolated class, dots]
 const M={};const add=(s,a,b,d)=>{for(const ch of s)M[ch]=[a,b||a,d||'']};
 add('ب','behDotless','','b1');add('ت','behDotless','','a2');add('ث','behDotless','','a3');add('ن','behDotless','noonghunna','a1');add('ي','behDotless','alefMaksura','b2');add('ىئ','behDotless','alefMaksura','');add('ج','hah','','b1');add('ح','hah');add('خ','hah','','a1');add('س','seen');add('ش','seen','','a3');add('ص','sad');add('ض','sad','','a1');add('ط','tah');add('ظ','tah','','a1');add('ع','ain');add('غ','ain','','a1');add('ف','fehDotless','','a1');add('ق','qafDotless','','a2');add('ك','kaf');add('ل','lam');add('م','meem');add('ه','heh');add('ة','heh','','a2');add('اأإآ','alef');add('د','dal');add('ذ','dal','','a1');add('ر','reh');add('ز','reh','','a1');add('وؤ','waw');add('ء','hamza');
@@ -16,7 +16,7 @@ const fontBank=bank;fs.writeFileSync('fontbank.json',JSON.stringify(Object.fromE
 const cost=(name,r,page,own)=>{const b=bank[name];if(!b||!b.length)return 1.1;let a=9,c=9;for(const e of b){if(e.own===own&&own)continue;if(own===undefined&&e.page===page)continue;const d=F.unlike(e.v,r.v);if(d<a){c=a;a=d}else if(d<c)c=d}return Math.min(1.1,c<9?(a*2+c)/3:a)};
 /** Letters of a group onto the segments of a piece. */
 function fit(g,c,page,key){const n=g.length;if(n===3&&g.map(x=>x.c).join()==='lam,lam,heh'){const r=c.runs['0-'+Math.min(c.n,F.LONG)];if(r&&c.n<=F.LONG){const q=cost('lam_lam_heh-ar',r,page,key+':0-'+c.n);return{d:q,out:[{name:'lam_lam_heh-ar',s:0,e:c.n,q,k:3,at:0}]}}}const m=c.n,D=[...Array(n+1)].map(()=>Array(m+1).fill(null));D[0][0]={d:0,from:null};
- for(let a=0;a<n;a++)for(let s=0;s<m;s++){const h=D[a][s];if(!h)continue;for(let k=1;k<=3&&a+k<=n;k++){const name=span(g,a,a+k-1);if(k===3&&name!=='lam_lam_heh-ar')continue;const ok=known.has(name);for(let e=s+1;e<=Math.min(m,s+F.LONG);e++){const r=c.runs[s+'-'+e];if(!r)continue;const q=ok?cost(name,r,page,key+':'+s+'-'+e):1.1;const d=h.d+(k===1?q:(k===3?2.2*q:q*2+.28)+(ok?0:.3));const o=D[a+k][e];if(!o||d<o.d)D[a+k][e]={d,from:h,name,s,e,q,k,at:a}}}}
+ for(let a=0;a<n;a++)for(let s=0;s<m;s++){const h=D[a][s];if(!h)continue;for(let k=1;k<=3&&a+k<=n;k++){const name=span(g,a,a+k-1);if(k===3&&name!=='lam_lam_heh-ar')continue;const ok=known.has(name);const cutsLamAlef=(i,j)=>i>=0&&j<n&&g[i].c==='lam'&&g[j].c==='alef';if(cutsLamAlef(a-1,a)||cutsLamAlef(a+k-1,a+k))continue;for(let e=s+1;e<=Math.min(m,s+F.LONG);e++){const r=c.runs[s+'-'+e];if(!r)continue;const q=ok?cost(name,r,page,key+':'+s+'-'+e):1.1;const d=h.d+(k===1?q:(k===3?2.2*q:q*2+.28)+(ok?0:.3));const o=D[a+k][e];if(!o||d<o.d)D[a+k][e]={d,from:h,name,s,e,q,k,at:a}}}}
  let z=D[n][m];if(!z)return null;const out=[];const d=z.d;while(z.from){out.unshift(z);z=z.from}return{d,out}}
 function alignLine(G,C,page){// pieces right to left
  const n=G.length,m=C.length,D=[...Array(n+1)].map(()=>Array(m+1).fill(null));D[0][0]={d:0};const put=(i,j,o)=>{if(!D[i][j]||o.d<D[i][j].d)D[i][j]=o};
@@ -26,7 +26,7 @@ function alignLine(G,C,page){// pieces right to left
 
 const W=require('worker_threads');
 if(!W.isMainThread){const pages={};
- for(const[k,w,h]of W.workerData){const P=F.page(fs.readFileSync(S+'raw/'+k),w,h);for(const c of P.parts)if(c.body)F.runs(c,P);pages[k]=P}
+ for(const[k,w,h]of W.workerData){pages[k]=require('v8').deserialize(fs.readFileSync('pc/'+k))}
  W.parentPort.on('message',m=>{if(m.bank)bank=m.bank;const result=[];let D=0,L=0;for(const k in pages){const P=pages[k];T[k].forEach((line,r)=>{const G=groups(line),C=P.parts.filter(c=>c.body&&c.row===r).sort((a,b)=>(b.x+b.w)-(a.x+a.w));const q=alignLine(G,C,k);D+=q.d;L+=G.flat().length;for(const z of q.o)for(const u of z.f.out)result.push({page:k,id:z.c.id,s:u.s,e:u.e,name:u.name,q:u.q,k:u.k,v:P.parts[z.c.id].runs[u.s+'-'+u.e].v,ch:z.g.slice(u.at,u.at+u.k).map(x=>x.ch).join(''),dots:z.g.slice(u.at,u.at+u.k).map(x=>x.dots)})})}
   W.parentPort.postMessage({result,D,L})})}
 else(async()=>{const list=idx.filter(a=>T[a[0]]),ws=[0,1,2,3].map(i=>new W.Worker(__filename,{workerData:list.filter((_,j)=>j%4===i)}));

@@ -4,15 +4,20 @@ const F=finderLib(),G=glyphLib(),wait=ms=>new Promise(r=>setTimeout(r,ms)),say=t
 const remember=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},recall=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 function unpack(p){const u=b64(p.data),d=new DataView(u.buffer),out=[],size=2+128+8;for(let o=0;o<u.length;o+=size){const v=new Float32Array(132);for(let i=0;i<128;i++)v[i]=u[o+2+i]/400;for(let i=0;i<4;i++)v[128+i]=d.getInt16(o+130+i*2,true)/2000;out.push({n:p.names[u[o]],f:u[o+1],v})}return out}
 
+/** The recogniser's numbers, as they are kept in hand.json. */
+function unpackNet(q){return{...q,W:q.W.map(({k,v})=>{const u=b64(v),i=new Int16Array(u.buffer,u.byteOffset,u.length>>1);return Float32Array.from(i,x=>x*k)})}}
+/** Goes up when the finder gets better. Batches read by an older one are read again. */
+const READS=2;
+
 // ───────── Finding, in threads of its own
-function finderHost(post){const F=finderLib(),pages=new Map;let model,marks,want;
+function finderHost(post){const F=finderLib(),pages=new Map;let model,marks,want,net;
   const lines=c=>c.cuts?c.cuts.map(k=>[c.x+k.x+.5,c.y+k.y0-.5,c.x+k.x+.5,c.y+k.y1+.5]):[];
   /** A finding as a pick the page can use on its own. */
   const pick=(P,key,g)=>{let seeds,box,cuts=[],base;if(g.ids){const a=g.ids.map(i=>P.parts[i]);seeds=a.map(c=>F.seeds(c)[0][0]);box=[Math.min(...a.map(c=>c.x)),Math.min(...a.map(c=>c.y)),Math.max(...a.map(c=>c.x+c.w)),Math.max(...a.map(c=>c.y+c.h))];base=a[0].base}
     else{const c=P.parts[g.id],b=c.runs[g.i+"-"+g.j].box;seeds=F.seeds(c).slice(g.i,g.j).flat();box=[c.x+b[0],c.y+b[1],c.x+b[2]+1,c.y+b[3]+1];cuts=lines(c);base=c.base}return{p:key,s:Math.max(0,g.s),seeds,box,cuts,base}};
   return m=>{try{
-    if(m.init){({model,marks,want}=m.init);return}
-    if(m.grey){const P=F.page(new Uint8Array(m.grey),m.w,m.h),ink=P.ink;delete P.ink;if(m.quiet){pages.set(m.page,P);post({page:m.page});return}const got=F.find(P,model,marks,want,lettersOf).filter(g=>g.s<.45).map(g=>({name:g.name,...pick(P,m.page,g)}));pages.set(m.page,P);
+    if(m.init){({model,marks,want,net}=m.init);return}
+    if(m.grey){const P=F.page(new Uint8Array(m.grey),m.w,m.h),ink=P.ink;delete P.ink;if(m.quiet){pages.set(m.page,P);post({page:m.page});return}const got=F.find(P,model,marks,want,lettersOf,net).filter(g=>g.s<.45).map(g=>({name:g.name,...pick(P,m.page,g)}));pages.set(m.page,P);
       const thin=c=>({x:c.x,y:c.y,w:c.w,h:c.h,m:c.m,area:c.area,body:!!c.body,base:c.base??c.y+c.h,cuts:lines(c),deep:F.seeds(c).flat()});
       post({page:m.page,ink,got,P:{w:P.w,h:P.h,pen:P.pen,alef:P.alef,parts:[...P.parts,...P.rest].map(thin)}},[ink.buffer]);return}
     if(m.like){const got=[];for(const[key,P]of pages)for(const g of F.alike(P,m.like,m.sign,m.form,m.limit))got.push(pick(P,key,g));post({job:m.job,got})}
@@ -26,7 +31,7 @@ function finders(n,init){const list=[];for(let i=0;i<n;i++){const w={busy:null,g
 // ───────── State
 /** S is the open batch: its files, their pages, what was found and what you chose. `files` are the ones picked on the start screen. */
 let S=null,n=recall("tg-n",5),files=[],now=ALL[0],filter="all",look=recall(LOOK,"close"),pool=[],crew=[],finding=false;
-const fresh=()=>({files:[],title:null,path:null,dirty:false,rev:0,pages:[],by:{},chosen:{},own:{},gone:{},shown:{},fit:recall("tg-fit",null)||{scale:3,line:600},locked:!!recall("tg-fit",null)});
+const fresh=()=>({files:[],title:null,path:null,dirty:false,rev:0,reads:READS,pages:[],by:{},chosen:{},own:{},gone:{},shown:{},fit:recall("tg-fit",null)||{scale:3,line:600},locked:!!recall("tg-fit",null)});
 const keyOf=g=>g.p+":"+g.seeds.map(s=>s.map(Math.round).join()).sort().join(";")+(g.erase?.length?"e"+g.erase.length:"")+(g.hand||"");
 const page=k=>S.pages.find(p=>p.key===k),unitOf=g=>72/page(g.p).dpi;
 const picksOf=name=>{const seen=new Set,out=[];for(const g of[...(S.own[name]||[]),...(S.chosen[name]||[]),...(S.by[name]||[])]){const k=keyOf(g);if(seen.has(k)||S.gone[name]?.includes(k))continue;seen.add(k);out.push(g)}return out};
@@ -52,7 +57,7 @@ async function*readPages(list,fails){for(const f of list){const of=f.id;try{
   }catch(e){fails.push(f.name)}}}
 
 // ───────── The run: read, find, refine
-const model=()=>{const h=JSON.parse($("hand").textContent);return{model:[...unpack(h.letters),...recall(TAUGHT,[]).map(t=>({n:t.n,v:Float32Array.from(t.v)}))],marks:unpack(h.marks),want:ALL}};
+const model=()=>{const h=JSON.parse($("hand").textContent);return{model:[...unpack(h.letters),...recall(TAUGHT,[]).map(t=>({n:t.n,t:1,v:Float32Array.from(t.v)}))],marks:unpack(h.marks),net:unpackNet(h.net),want:ALL}};
 const crews=()=>Math.max(1,Math.min(4,(navigator.hardwareConcurrency||4)-1)),numbered=(list,from=0)=>list.map((f,i)=>({id:from+i,name:f.name,blob:f.blob}));
 /** Reads files page by page and looks for glyphs. With `quiet` the finders only take the pages in. The open batch is not touched. */
 async function read(list,crew,quiet){const fails=[],pend=new Set,idle=crew.slice(),by={};let pages=[],done=0;
@@ -73,6 +78,9 @@ async function addPages(list){if(!S)return;if(finding){say("Wait until the pages
   const nu=numbered(usable(list).filter(f=>!S.files.some(x=>x.name===f.name&&x.blob.size===f.blob.size)),1+Math.max(-1,...S.files.map(f=>f.id)));if(!nu.length){say("Nothing to add. Those files are in this batch already, or are not PDF, PNG or JPEG.");return}
   finding=true;titled();if(!crew.length)crew=finders(crews(),model());const had=found(),r=await read(nu,crew);finding=false;if(!r.pages.length){say("None of the files could be read. Use PDF, PNG or JPEG.");titled();return}
   S.files.push(...nu.filter(f=>r.pages.some(p=>p.of===f.id)));S.pages.push(...r.pages);for(const k in r.by)(S.by[k]??=[]).push(...r.by[k]);rank(S.by);if(!S.locked)fitAll();touch();show(now);say(`${plural(r.pages.length,"page")} added. ${found()-had?plural(found()-had,"more glyph")+" found, and more":"More"} variations to choose from.`+lost(r.fails));keepAll()}
+/** Reads the pages of the open batch again and replaces what was found. What you chose stays. */
+async function findAgain(why){if(!S||finding)return;finding=true;titled();const b=S,c=finders(crews(),model()),r=await read(b.files,c);finding=false;if(S!==b){for(const w of c)w.kill();return}
+  const by=Object.fromEntries(Object.entries(r.by).map(([k,a])=>[k,a.filter(g=>page(g.p))]));for(const w of crew)w.kill();crew=c;for(const p of S.pages)p.warm=true;rank(by);S.by=by;S.reads=READS;if(!S.locked)fitAll();touch();show(now);say(`${why||""}${found()} of the ${ALL.length} glyphs were found. What you had chosen is unchanged.`+lost(r.fails));keepAll()}
 /** A batch that was opened shows at once, but the finders have not seen its pages yet. */
 async function warm(){const cold=S.files.filter(f=>S.pages.some(p=>p.of===f.id&&!p.warm));if(!cold.length)return;if(!crew.length)crew=finders(crews(),model());await read(cold,crew,true);for(const p of S.pages)p.warm=true}
 
@@ -130,7 +138,7 @@ async function similar(name,g){if(finding){say("Wait until the pages are read.")
   const seen=new Set(all.map(keyOf)),k=keyOf(g);S.by[name]=[g,...all.filter(x=>keyOf(x)!==k),...(S.by[name]||[]).filter(x=>!seen.has(keyOf(x))&&keyOf(x)!==k)].slice(0,160);say(all.length>1?`Sorted by likeness to the one from ${page(g.p).label}.`:"Nothing else looks like this one.");changed()}
 /** The shape of a pick in the finder's own terms. Marks and signs are measured from their own foot. */
 function vector(name,g){const P=page(g.p).P,C=G.cutout(P,g);if(!C)return null;return F.shape(C.on,C.w,C.h,()=>true,lettersOf(name)?g.base-C.Y:C.box[3]-C.Y,P.alef,P.pen)?.v}
-function touch(){S.dirty=true;S.rev++;titled()}
+function touch(){S.dirty=true;S.dropped=false;S.rev++;titled()}
 function changed(){touch();show(now);keep()}
 const step=d=>{const v=ALL.filter(a=>!cells.get(a).hidden||a===now),i=v.indexOf(now);show(v[(i+d+v.length)%v.length])};
 $("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);$("more").onclick=()=>{S.shown[now]=visible(now).list.length+n;show(now)};$("add").onclick=()=>browse();
@@ -196,7 +204,7 @@ function learn(list){const t=recall(TAUGHT,[]);for(const{glyph,g}of list){if(!g.
 const db=(mode,f)=>new Promise((r,x)=>{const o=indexedDB.open("huroof",1);o.onupgradeneeded=()=>o.result.createObjectStore("kv");o.onerror=()=>x(o.error);o.onsuccess=()=>{const t=o.result.transaction("kv",mode),q=f(t.objectStore("kv"));t.oncomplete=()=>{o.result.close();r(q.result)};t.onerror=t.onabort=()=>{o.result.close();x(t.error)}}});
 /** Picks as they are kept, with their outlines, so they come back exactly as they were. */
 const slim=o=>Object.fromEntries(Object.entries(o).filter(([,a])=>a.length).map(([k,a])=>[k,a.map(({p,s,seeds,cuts,base,erase,box,hand,o,b,soft})=>({p,s,seeds,cuts,base,erase,box,hand,...(o?{o,b,soft}:{})}))]));
-const stateOf=()=>({v:1,n,now,title:S.title,path:S.path,dirty:S.dirty,chosen:slim(S.chosen),own:slim(S.own),gone:S.gone,shown:S.shown,fit:S.fit,locked:S.locked});
+const stateOf=()=>({v:1,n,now,title:S.title,path:S.path,dirty:S.dirty,reads:S.reads,dropped:S.dropped,chosen:slim(S.chosen),own:slim(S.own),gone:S.gone,shown:S.shown,fit:S.fit,locked:S.locked});
 const gz=async u=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
 /** A page without its scan: the ink, and where its pieces are. Made once. */
 async function packPage(p){if(!p.packed){const{parts,...P}=p.P,all=new Uint8Array(parts.reduce((k,c)=>k+c.m.length,0));let at=0;for(const c of parts){all.set(c.m,at);at+=c.m.length}
@@ -208,17 +216,17 @@ const store=f=>keeping=keeping.then(f).catch(()=>{});
 function keep(){clearTimeout(late);late=setTimeout(()=>{late=0;const b=S;if(b)store(()=>S===b&&db("readwrite",s=>s.put(stateOf(),"state")))},500)}
 function keepAll(){clearTimeout(late);late=0;const b=S;return store(async()=>{const pages=[];for(const p of b.pages)pages.push(await packPage(p));if(S===b)await db("readwrite",s=>{s.put(b.files,"files");s.put(pages,"pages");s.put(slim(b.by),"found");return s.put(stateOf(),"state")})})}
 /** Used by the Mac app just before it closes. */
-async function keepNow(){if(late){clearTimeout(late);late=0;store(()=>S&&db("readwrite",s=>s.put(stateOf(),"state")))}await keeping}
-async function wake(st,list,packed,by){const pages=[];for(const q of packed)pages.push(await unpackPage(q));const{n:many,now:at,v,...rest}=st;n=Math.max(1,Math.min(20,many||n));const b={...fresh(),...rest,files:list,pages,by};
+async function keepNow(drop){if(drop&&S){S.dropped=true;late=late||1}if(late){clearTimeout(late);late=0;store(()=>S&&db("readwrite",s=>s.put(stateOf(),"state")))}await keeping}
+async function wake(st,list,packed,by){const pages=[];for(const q of packed)pages.push(await unpackPage(q));const{n:many,now:at,v,...rest}=st;n=Math.max(1,Math.min(20,many||n));const b={...fresh(),reads:1,...rest,files:list,pages,by};
   for(const k of["chosen","own","by"])for(const a in b[k])b[k][a]=b[k][a].filter(g=>pages.some(p=>p.key===g.p));adopt(b,[]);now=ALL.includes(at)?at:ALL[0]}
 /** Brings back the batch that was open last. */
 async function lastBatch(){const[st,list,pages,by]=[await db("readonly",s=>s.get("state")),await db("readonly",s=>s.get("files")),await db("readonly",s=>s.get("pages")),await db("readonly",s=>s.get("found"))];if(!st||!list)throw Error("nothing kept");
   if(pages&&by){await wake(st,list,pages,by);return true}
   const picked=files;files=list;n=st.n||n;delete st.n;await run(st);if(!S)files=picked;return false}
-$("resume").onclick=async()=>{if(finding)return;if(S){$("start").hidden=true;$("batch").hidden=$("save").hidden=$("top").hidden=false;files=[];tellFiles();say("");titled();return}try{say("Opening your last batch…");if(await lastBatch())await present("Here is your last batch, as you left it.")}catch{say("The last batch could not be opened. Choose the PDFs again.")}};
+$("resume").onclick=async()=>{if(finding)return;if(S){$("start").hidden=true;$("batch").hidden=$("save").hidden=$("top").hidden=false;files=[];tellFiles();say("");titled();return}try{say("Opening your last batch…");if(await lastBatch()){await present("Here is your last batch, as you left it.");if(S.reads<READS)findAgain("Huroof reads better now, so it looked through your pages again. ")}}catch{say("The last batch could not be opened. Choose the PDFs again.")}};
 
 // ───────── Batches as files: one ZIP with the scans, the pages, what was found, your choices and settings
-const EXT=".huroof",worth=b=>Object.values(b.chosen||{}).some(a=>a.length);
+const EXT=".huroof",unsaved=b=>!!b&&!b.dropped&&(!!b.dirty||!b.title);
 async function batchFile(){const{path,dirty,...st}=stateOf(),t=new TextEncoder(),out=[],pages=[],scan=f=>`scans/${f.id}/${f.name.replace(/[\\/:]/g,"-")}`;
   for(const p of S.pages){const{ink,masks,...q}=await packPage(p);pages.push(q);out.push([`pages/${p.key}.ink`,ink,true],[`pages/${p.key}.parts`,masks,true])}
   for(const f of S.files)out.push([scan(f),new Uint8Array(await f.blob.arrayBuffer()),true]);
@@ -231,23 +239,24 @@ async function save(as){if(!S||busy)return false;if(finding){say("Wait until the
     b.title=r.name.replace(/\.huroof$/i,"");b.path=r.path;if(b.rev===rev)b.dirty=false;titled();keep();say(`Saved as ${r.name}, with ${plural(b.files.length,"file")} and all your choices.`);return true}
   catch(e){say("The batch could not be saved: "+(e.message||e));return false}finally{busy=false}}
 /** Asks about work that would be replaced. False means stay. */
-async function settle(){let st=S;if(!st)try{st=await db("readonly",s=>s.get("state"))}catch{}if(!st||st.dirty===false||!worth(st))return true;
-  const name=st.title,k=Object.values(st.chosen).filter(a=>a.length).length;$("qh").textContent=name?`Save changes to “${name}”?`:"Save your batch first?";$("qp").textContent=`It has ${plural(k,"glyph")} chosen. ${name?"The changes since you last saved it":"Your choices and cuts"} will be lost if you don’t save.`;
+async function settle(){let st=S;if(!st)try{st=await db("readonly",s=>s.get("state"))}catch{}if(!st||!unsaved(st))return true;
+  const name=st.title,k=Object.values(st.chosen).filter(a=>a.length).length;$("qh").textContent=name?`Save changes to “${name}”?`:"Save your batch first?";$("qp").textContent=(k?`It has ${plural(k,"glyph")} chosen. `:"")+`${name?"The changes since you last saved it":"The pages, and what you did with them,"} will be lost if you don’t save.`;
   const a=await new Promise(r=>{$("q").returnValue="";$("q").onclose=()=>r($("q").returnValue);$("q").showModal()});if(a==="drop")return true;if(a!=="save")return false;
   if(!S){const picked=files;try{if(!await lastBatch())$("start").hidden=false}catch{say("The last batch could not be opened, so it was not saved.");return false}files=picked;tellFiles()}return save()}
 for(const[i,v]of[["qs","save"],["qd","drop"],["qx",""]])$(i).onclick=()=>$("q").close(v);
 async function openBatch(blob,name,path){if(finding||busy){say("Wait until the pages are read.");return}if(!await settle())return;const back=$("say").textContent;say(`Opening ${name}…`);
-  try{const d=await openFile(blob);await wake(...d);S.title=name.replace(/\.huroof$/i,"");S.path=path||null;S.dirty=false;await present(`${S.title}: ${plural(S.pages.length,"page")}, ${plural(ALL.filter(a=>S.chosen[a]?.length).length,"glyph")} chosen.`);keepAll()}catch(e){say(`${name} could not be opened. ${e.message||e}`)}}
+  try{const d=await openFile(blob);await wake(...d);S.title=name.replace(/\.huroof$/i,"");S.path=path||null;S.dirty=false;await present(`${S.title}: ${plural(S.pages.length,"page")}, ${plural(ALL.filter(a=>S.chosen[a]?.length).length,"glyph")} chosen.`);keepAll();if(S.reads<READS)findAgain("Huroof reads better now, so it looked through your pages again. ")}catch(e){say(`${name} could not be opened. ${e.message||e}`)}}
 /** The name of the batch, and whether it has changes that are not saved. */
-function titled(){const t=S?S.title||"Untitled batch":"";$("save").textContent=S?.dirty||!S?.title?"Save":"Saved";$("save").disabled=!S||finding||!!S.title&&!S.dirty;$("bname").textContent=t;document.title=t?t+" – Huroof":"Huroof";for(const i of["badd","bas","bnew","bopen"])$(i).disabled=finding;tellMac({op:"title",name:t,path:S?.path||"",edited:!!S&&S.dirty&&worth(S)})?.catch?.(()=>{})}
+function titled(){const t=S?S.title||"Untitled batch":"";$("save").textContent=S?.dirty||!S?.title?"Save":"Saved";$("save").disabled=!S||finding||!!S.title&&!S.dirty;$("bname").textContent=t;document.title=t?t+" – Huroof":"Huroof";for(const i of["badd","bfind","bas","bnew","bopen"])$(i).disabled=finding;tellMac({op:"title",name:t,path:S?.path||"",edited:unsaved(S),chosen:S?Object.values(S.chosen).filter(a=>a.length).length:0})?.catch?.(()=>{})}
 const blocked=()=>!!document.querySelector("dialog[open]"),newBatch=()=>{if(finding)return;$("start").hidden=false;$("batch").hidden=$("save").hidden=$("top").hidden=true;files=[];tellFiles();$("resume").textContent=S?"Back to your batch":"Continue where you stopped";$("resume").hidden=!S;say("")};
 const askOpen=()=>{if(mac)tellMac({op:"open"});else $("bfile").click()};
 /** What the menus and ⌘ keys do. */
-const DO={save:()=>save(),saveAs:()=>save(true),open:askOpen,new:()=>S&&newBatch(),add:()=>S&&!finding&&($("start").hidden?$("more1"):$("file")).click(),export:()=>S&&$("start").hidden&&!$("export").disabled&&$("export").click()};
+const DO={save:()=>save(),saveAs:()=>save(true),open:askOpen,new:()=>S&&newBatch(),add:()=>S&&!finding&&($("start").hidden?$("more1"):$("file")).click(),again:()=>findAgain(),export:()=>S&&$("start").hidden&&!$("export").disabled&&$("export").click()};
 function menu(what){if(!blocked())DO[what]?.()}
 $("save").onclick=()=>menu("save");$("bfile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)openBatch(f,f.name)};$("more1").onchange=e=>{const l=[...e.target.files];e.target.value="";addPages(l)};$("openb").onclick=askOpen;
-const drop=v=>{$("bmenu").hidden=!v;$("batch").setAttribute("aria-expanded",v)};$("batch").onclick=()=>drop($("bmenu").hidden);for(const[i,v]of[["badd","add"],["bas","saveAs"],["bopen","open"],["bnew","new"]])$(i).onclick=()=>{drop(false);menu(v)};
+const drop=v=>{$("bmenu").hidden=!v;$("batch").setAttribute("aria-expanded",v)};$("batch").onclick=()=>drop($("bmenu").hidden);for(const[i,v]of[["badd","add"],["bfind","again"],["bas","saveAs"],["bopen","open"],["bnew","new"]])$(i).onclick=()=>{drop(false);menu(v)};
 addEventListener("pointerdown",e=>{if(!e.target.closest("#bmenu,#batch"))drop(false)});addEventListener("keydown",e=>{if(e.key==="Escape")drop(false);if(mac||!(e.metaKey||e.ctrlKey)||e.altKey)return;const k=e.key.toLowerCase(),w=k==="s"?e.shiftKey?"saveAs":"save":k==="o"?"open":k==="e"?"export":null;if(w){e.preventDefault();menu(w)}});
+if(!mac)addEventListener("beforeunload",e=>{if(unsaved(S))e.preventDefault()});
 /** Files from outside the page: dropped, or opened with the app. */
 function take(list){const b=[...list].find(f=>/\.huroof$/i.test(f.name));if(blocked())return;if(b){openBatch(b.blob||b,b.name,b.path);return}if($("start").hidden)addPages(list);else if(!finding)addFiles(list)}
 

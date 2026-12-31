@@ -139,6 +139,11 @@ function unlike(a,b){const N=GRID*GRID*TURN;let d=0;for(let i=0;i<N;i++)d+=a[i]*
 function runs(c,P){if(c.runs)return c;c.pen2=P.pen**2;const q=cuts(c,P.pen,c.base);c.cuts=q.cuts;c.side=q.side;c.n=q.cuts.length+1;c.runs={};
   for(let i=0;i<c.n;i++)for(let j=i+1;j<=Math.min(c.n,i+LONG);j++){const r=shape(c.m,c.w,c.h,k=>c.side[k]>=i&&c.side[k]<j,c.base-c.y,P.alef,P.pen);if(r)c.runs[i+"-"+j]=r}return c}
 
+/** All that is known about one run, for the recogniser: its shape, where it is cut, its form, and the dots around it. */
+function traits(P,c,i,j){const r=c.runs[i+"-"+j],t=[...r.v],H=P.alef,q=(k)=>k?[(c.base-c.y-(k.y0+k.y1)/2)/H,(k.y1-k.y0)/P.pen/2,k.cost/2]:[0,0,0];t.push(...q(i&&c.cuts[i-1]),...q(j<c.n&&c.cuts[j-1]));
+  t.push(i?0:1,j<c.n?0:1);const x0=c.x+r.box[0],x1=c.x+r.box[2]+1,near={a:0,b:0,c:0},wide={a:0,b:0,c:0};c.mine??=(P.dots||[]).filter(d=>d.row===c.row);for(const d of c.mine){const w=d.where;if(d.x>x0&&d.x<x1)near[w]+=d.n;if(d.x>x0-P.pen&&d.x<x1+P.pen)wide[w]+=d.n}
+  for(const g of[near,wide])t.push(...["a","b","c"].map(w=>Math.min(4,g[w])/2),g.a===1?1:0,g.a===2?1:0,g.a===3?1:0,g.b===1?1:0,g.b===2?1:0);return t}
+
 /** Points inside a piece that stand for its ink, listed by segment: one for every bit of ink the cuts leave, in page
     coordinates. They keep clear of the cuts, so none can end up on the wrong side of one. */
 function seeds(c){if(c.seeds)return c.seeds;const{w,h,m}=c,L=c.body&&c.cuts||[],out=Array.from({length:c.body?c.n:1},()=>[]),left=m.slice(),d=depth(m,w,h),st=[];
@@ -166,40 +171,36 @@ function readMarks(P,model){P.marks=[];P.dots=[];const pen=P.pen,dots=[];
     if(NAMES[kind])P.marks.push({name:NAMES[kind],ids:[c.id],q:a})}
   const used=new Set;for(const c of dots){if(used.has(c))continue;const g=[c];used.add(c);for(let i=0;i<g.length;i++)for(const d of dots){if(used.has(d))continue;const gx=Math.max(0,d.x-g[i].x-g[i].w,g[i].x-d.x-d.w),gy=Math.max(0,d.y-g[i].y-g[i].h,g[i].y-d.y-d.h);if(Math.hypot(gx,gy)<.75*pen&&d.row===c.row&&(d.where==="b")===(c.where==="b")){g.push(d);used.add(d)}}
     const n=g.reduce((s,d)=>s+(d.kind==="dots"?2:1),0),x0=Math.min(...g.map(d=>d.x)),x1=Math.max(...g.map(d=>d.x+d.w)),y0=Math.min(...g.map(d=>d.y)),y1=Math.max(...g.map(d=>d.y+d.h)),w=g.some(d=>d.where==="b")?"b":g.some(d=>d.where==="c")?"c":"a";
-    const T=DOTS[n];let name="";if(T){if(n===1)name=T[w];else{const v=w==="b"?"b":"a";if(n===2)name=T[(y1-y0)>1.25*(x1-x0)?v+"v":v];else if(n===3){const m=(y0+y1)/2,top=g.filter(d=>d.y+d.h/2<m).reduce((s,d)=>s+(d.kind==="dots"?2:1),0);name=T[top<=1?v:v+"d"]}else name=T[v]}}
+    const T=DOTS[n];let name="";if(T){if(n===1)name=T[w];else{const v=w==="b"?"b":"a";if(n===2)name=T[(y1-y0)>1.25*(x1-x0)?v+"v":v];else if(n===3){const m=(y0+y1)/2,top=g.filter(d=>d.y+d.h/2<m).reduce((s,d)=>s+(d.kind==="dots"?2:1),0);name=T[top<=1?v:v+"d"]}else if(Math.max(x1-x0,y1-y0)<2.1*Math.min(x1-x0,y1-y0))name=T[v]}}
     const o={n,where:w,x:(x0+x1)/2,row:c.row,name,ids:g.map(d=>d.id)};P.dots.push(o);if(name)P.marks.push({name,ids:o.ids,q:(w==="c"&&n>1?.1:0)+(n===4||n===2&&/vertical/.test(name)?.22:0)})}
   return P}
-/** What the dots near a run say about a letter: 0 if they fit, more if they do not. */
-function dotCost(letter,near){const n=near.reduce((s,d)=>s+d.n,0),up=near.filter(d=>d.where!=="b").reduce((s,d)=>s+d.n,0);
-  if(letter==="behDotless")return n?0:.09;if(letter==="seen")return !up||up>=3?0:.05;if(letter==="fehDotless")return up===2?.15:up?0:.04;if(letter==="qafDotless")return up===1?.15:up?0:.04;return 0}
-
 // ───────── Reading: which glyph each run of segments is
-/** A model is a list of known shapes: {n: name, v: shape, f: 1 if it was drawn with a font instead of written}. */
-function reader(model,parse,BEND=8,STEP=.03){
-  const kinds=new Map;for(const e of model){let k=kinds.get(e.n);if(!k){const q=parse(e.n);if(!q)continue;kinds.set(e.n,k={name:e.n,form:q.form,size:q.letters.length,first:q.letters[0],ex:[]})}k.ex.push(e)}
-  const list=[...kinds.values()],byForm={isol:[],init:[],medi:[],fina:[]};for(const k of list)byForm[k.form].push(k);
-  /** The mean of the two nearest known shapes, leaning on the nearest. */
-  const cost=(k,v)=>{let a=9,b=9;for(const e of k.ex){const d=unlike(e.v,v)+(e.f?.12:0);if(d<a){b=a;a=d}else if(d<b)b=d}return Math.min(1.2,b<9?(2*a+b)/3:a+.03)};
-  /** Reads one joined piece. Gives every likely glyph in it with `q`, how unlike the known shape it is, and `off`, how
-      much worse the whole word reads with it than at its best. */
-  return function read(c,P){runs(c,P);const n=c.n,E=[],mine=(P.dots||[]).filter(d=>d.row===c.row);
-    for(let i=0;i<n;i++)for(let j=i+1;j<=Math.min(n,i+LONG);j++){const r=c.runs[i+"-"+j];if(!r)continue;const form=i?j<n?"medi":"fina":j<n?"init":"isol";const t=.5*P.pen,near=mine.filter(d=>d.x>c.x+r.box[0]-t&&d.x<c.x+r.box[2]+t);const here=byForm[form].map(k=>({k,i,j,q:cost(k,r.v)+(P.dots&&k.size===1?dotCost(k.first,near):0)})).sort((a,b)=>a.q-b.q);const m=here[0]?.q??1.2;for(const e of here.slice(0,6))if(e.q<m+.25)E.push(e);E.push({k:null,i,j,q:1.25})}
-    const w=e=>e.k?(e.q+BEND*e.q*e.q)*(e.k.size>1?1.6:1)+STEP*e.k.size:1.4+.2*(e.j-e.i);
-    const A=Array(n+1).fill(1e9),Z=Array(n+1).fill(1e9);A[0]=0;Z[n]=0;E.sort((a,b)=>a.i-b.i);for(const e of E)A[e.j]=Math.min(A[e.j],A[e.i]+w(e));for(const e of E.slice().sort((a,b)=>b.j-a.j))Z[e.i]=Math.min(Z[e.i],Z[e.j]+w(e));
-    const out=[];for(const e of E){if(!e.k)continue;const off=A[e.i]+w(e)+Z[e.j]-A[n];if(off<.35)out.push({name:e.k.name,i:e.i,j:e.j,q:e.q,off})}
-    // The best reading, for ligatures that are written as two letters with a join between them.
-    const path=[];let at=0;while(at<n){const e=E.find(e=>e.i===at&&Math.abs(A[at]+w(e)+Z[e.j]-A[n])<1e-6);if(!e)break;path.push(e);at=e.j}
-    return{out,path:path.map(e=>e.k&&{name:e.k.name,letters:parse(e.k.name).letters,i:e.i,j:e.j,q:e.q}),n}}}
-/** Everything on a page that could be one of the wanted glyphs: {name, s: score (0 is best), id, i, j} for letters, {name, s, ids} for marks and signs. */
-function find(P,model,marks,wanted,parse){
-  const want=new Set(wanted),letters=model.filter(e=>parse(e.n)),signs=model.filter(e=>!parse(e.n)),read=P.read||(P.read=reader(letters,parse)),got=[];
-  if(!P.marks)readMarks(P,marks);
-  for(const c of P.parts){if(!c.body)continue;const{out,path,n}=read(c,P);
-    for(const e of out)if(want.has(e.name))got.push({name:e.name,s:e.q+.8*e.off,id:c.id,i:e.i,j:e.j});
-    for(let k=0;k+1<path.length;k++){const a=path[k],b=path[k+1];if(!a||!b||a.letters.length+b.letters.length!==2)continue;const f=a.letters[0]==="qafDotless"?"fehDotless":a.letters[0],l=a.i>0,r=b.j<n,name=f+"_"+b.letters[0]+"-ar"+(l&&r?".medi":l?".fina":r?".init":"");
-      if(want.has(name)&&!out.some(e=>e.name===name&&e.i===a.i&&e.j===b.j))got.push({name,s:Math.max(a.q,b.q)+.06,id:c.id,i:a.i,j:b.j})}
-    if(want.has("kashida-ar"))for(let i=1;i+1<c.n;i++){const r=c.runs[i+"-"+(i+1)];if(!r)continue;const bw=r.box[2]-r.box[0]+1,bh=r.box[3]-r.box[1]+1;if(bw>2.2*P.pen&&bh<1.7*P.pen)got.push({name:"kashida-ar",s:.12*bh/bw*2,id:c.id,i,j:i+1})}}
-  for(const m of P.marks)if(want.has(m.name))got.push({name:m.name,s:m.q,ids:m.ids});
+/** The recogniser: how likely a run is each glyph, against it being none at all. */
+function recogniser(net,parse,taught=[]){const{D,H,names,mu,sd,W:[A,a,B,b]}=net,C=names.length,form=names.map(n=>parse(n)?.form),letters=names.map(n=>parse(n)?.letters),own=taught.map(e=>({k:names.indexOf(e.n),v:e.v,form:parse(e.n)?.form})).filter(e=>e.k>0),x=new Float32Array(D),h=new Float32Array(H);
+  /** Log of the odds of every glyph of that form. */
+  function odds(t,f){for(let i=0;i<D;i++)x[i]=(t[i]-mu[i])/sd[i];h.set(a);for(let i=0;i<D;i++){const v=x[i];if(v)for(let j=0;j<H;j++)h[j]+=v*A[i*H+j]}const z=new Float64Array(b);for(let j=0;j<H;j++){const v=h[j];if(v>0)for(let k=0;k<C;k++)z[k]+=v*B[j*C+k]}const out=[];for(let k=1;k<C;k++)if(form[k]===f)out.push([k,z[k]-z[0]]);
+    // What you corrected yourself counts more than what was learned before.
+    for(const e of own)if(e.form===f){const d=unlike(e.v,t);if(d<.2){const o=out.find(o=>o[0]===e.k);if(o)o[1]=Math.max(o[1],9-45*d)}}
+    return out.sort((p,q)=>q[1]-p[1])}
+  /** Weighs all ways to divide a joined piece into glyphs. Gives every glyph with `p`, how sure it is: a glyph is only
+      likely if the rest of the word also makes sense around it. */
+  return function read(c,P){runs(c,P);const n=c.n,E=[];for(let i=0;i<n;i++)for(let j=i+1;j<=Math.min(n,i+LONG);j++){if(!c.runs[i+"-"+j])continue;const f=i?j<n?"medi":"fina":j<n?"init":"isol",o=odds(traits(P,c,i,j),f);c.best??={};c.best[i+"-"+j]=o[0]?.[1]??-9;for(const[k,v]of o.slice(0,6))if(v>o[0][1]-7)E.push({k,i,j,v:Math.min(v,12)});E.push({k:0,i,j,v:-7-1.5*(j-i)})}
+    const add=(p,q)=>p<q?q+Math.log1p(Math.exp(p-q)):p+Math.log1p(Math.exp(q-p)),F0=Array(n+1).fill(-1e9),Z0=Array(n+1).fill(-1e9);F0[0]=0;Z0[n]=0;const S=E.slice().sort((p,q)=>p.i-q.i);for(const e of S)F0[e.j]=add(F0[e.j],F0[e.i]+e.v);for(const e of S.slice().sort((p,q)=>q.j-p.j))Z0[e.i]=add(Z0[e.i],Z0[e.j]+e.v);
+    const got=new Map,put=(name,i,j,p)=>{const k=name+"/"+i+"/"+j,g=got.get(k);if(g)g.p+=p;else got.set(k,{name,i,j,p})};
+    for(const e of E){if(!e.k)continue;const p=Math.exp(F0[e.i]+e.v+Z0[e.j]-F0[n]);if(p>.02)put(names[e.k],e.i,e.j,p)}
+    // Two neighbours that are on the list as one glyph.
+    for(const e of E){if(!e.k||letters[e.k].length!==1)continue;for(const g of E){if(g.i!==e.j||!g.k||letters[g.k].length!==1)continue;const p=Math.exp(F0[e.i]+e.v+g.v+Z0[g.j]-F0[n]);if(p<.02)continue;const l=letters[e.k][0];put((l==="qafDotless"?"fehDotless":l)+"_"+letters[g.k][0]+"-ar"+(e.i&&g.j<n?".medi":e.i?".fina":g.j<n?".init":""),e.i,g.j,p)}}
+    return[...got.values()]}}
+
+/** Everything on a page that is one of the wanted glyphs: {name, s: score (0 is best), id, i, j} for letters, {name, s, ids}
+    for marks and signs. The score is mostly how sure the reading is, then how much the shape is like the usual one. */
+function find(P,model,marks,wanted,parse,net){
+  const want=new Set(wanted),signs=model.filter(e=>!parse(e.n)),usual=new Map,got=[];for(const e of model)if(!e.t){let a=usual.get(e.n);if(!a)usual.set(e.n,a=[]);a.push(e.v)}
+  const read=P.read||(P.read=recogniser(net,parse,model.filter(e=>e.t)));if(!P.marks)readMarks(P,marks);
+  const odd=(name,v)=>{const a=(usual.get(name)||[]).map(u=>unlike(u,v)).sort((x,y)=>x-y).slice(0,3);return a.length?Math.min(1,a.reduce((x,y)=>x+y)/a.length):.4};
+  for(const c of P.parts){if(!c.body)continue;for(const e of read(c,P))if(want.has(e.name)&&e.p>.5)got.push({name:e.name,s:(1-e.p)*.8+.25*odd(e.name,c.runs[e.i+"-"+e.j].v),id:c.id,i:e.i,j:e.j});
+    if(want.has("kashida-ar"))for(let i=1;i+1<c.n;i++){const r=c.runs[i+"-"+(i+1)];if(!r||c.best[i+"-"+(i+1)]>-1)continue;const bw=r.box[2]-r.box[0]+1,bh=r.box[3]-r.box[1]+1;if(bw>2.2*P.pen&&bh<1.7*P.pen)got.push({name:"kashida-ar",s:.12*bh/bw*2,id:c.id,i,j:i+1})}}
+  for(const m of P.marks)if(want.has(m.name))got.push({name:m.name,s:Math.max(0,m.q),ids:m.ids});
   if(signs.length)for(const c of P.parts){c.whole??=shape(c.m,c.w,c.h,()=>true,c.h,P.alef,P.pen);for(const e of signs)if(want.has(e.n)){const d=unlike(e.v,c.whole.v);if(d<.16)got.push({name:e.n,s:d,ids:[c.id]})}}
   return got}
 /** Everything on a page that looks like one given shape. */
@@ -208,6 +209,6 @@ function alike(P,v,sign,form,limit){const got=[];for(const c of P.parts){
     if(!c.body)continue;runs(c,P);for(const k in c.runs){const[i,j]=k.split("-").map(Number),f=i?j<c.n?"medi":"fina":j<c.n?"init":"isol";if(form&&f!==form)continue;got.push({s:unlike(v,c.runs[k].v),id:c.id,i,j})}}
   return got.sort((a,b)=>a.s-b.s).slice(0,limit)}
 
-return{seeds,find,alike,reader,readMarks,shape,unlike,runs,LONG,inkOf,pieces,depth,strokeOf,page,baseAt,cuts,part,median,smooth};
+return{seeds,find,traits,recogniser,alike,readMarks,shape,unlike,runs,LONG,inkOf,pieces,depth,strokeOf,page,baseAt,cuts,part,median,smooth};
 }
 if(typeof module!=="undefined")module.exports=finderLib;
