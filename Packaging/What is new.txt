@@ -1,4 +1,3 @@
-Save a whole batch as one file (⌘S), with every scan, choice, cut and setting, and carry on another day.
-Add pages to a batch you have already begun.
-Starting or opening another batch offers to save the one you have first.
-Huroof now updates itself.
+Finds the glyphs far more reliably, and no longer fills empty places with wrong guesses.
+Asks to save your batch before you close Huroof.
+Batches made with an earlier version are read again by themselves. What you chose stays.

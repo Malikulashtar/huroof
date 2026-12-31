@@ -25,7 +25,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private var waiting: [URL] = []
     /// Files on their way from the page, piece by piece.
     private var arriving: [String: URL] = [:]
-    private var hasBatch = false
+    private var hasBatch = false, chosen = 0
+    /// Set once the question about saving has been answered.
+    private var settled = false, drops = false
+    /// In a self-test: the buttons to press, one for each time it asks.
+    var answers: [Int] = []
     private var leaving: (() -> Void)?
     private let recent = NSMenu(title: "Open Recent")
     private let test = SelfTest(CommandLine.arguments), updateTest = UpdateTest(CommandLine.arguments)
@@ -64,16 +68,42 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard loaded else { return Updater.shared.finish() ? .terminateNow : .terminateCancel }
         guard leaving == nil else { return .terminateLater }
+        if window.isDocumentEdited, !settled, !Updater.shared.restarts, updateTest == nil, !askToSave() { return .terminateCancel }
         leaving = { [weak self] in
-            self?.leaving = nil
+            self?.leaving = nil; self?.settled = false; self?.drops = false
             sender.reply(toApplicationShouldTerminate: Updater.shared.finish())
         }
-        web.callAsyncJavaScript("await keepNow()", arguments: [:], in: nil, in: .page) { _ in self.leaving?() }
+        web.callAsyncJavaScript("await keepNow(drop)", arguments: ["drop": drops], in: nil, in: .page) { _ in self.leaving?() }
         // Closes in any case, even if the page does not answer.
         let limit = Timer(timeInterval: 5, repeats: false) { _ in MainActor.assumeIsolated { self.leaving?() } }
         RunLoop.main.add(limit, forMode: .common)
         return .terminateLater
     }
+
+    /// Asks about work that is not saved. False means stay: for good, or until it is saved.
+    private func askToSave() -> Bool {
+        window.deminiaturize(nil); window.makeKeyAndOrderFront(nil)
+        let a = NSAlert(), named = window.representedURL != nil
+        a.messageText = named ? "Save changes to “\(window.title)” before closing?" : "Save your batch before closing?"
+        a.informativeText = (chosen > 0 ? "You have chosen \(chosen) \(chosen == 1 ? "glyph" : "glyphs"). " : "") + (named ? "Your changes will be lost if you don’t save them." : "Your pages, choices and cuts are saved together in one file.")
+        a.addButton(withTitle: named ? "Save" : "Save…"); a.addButton(withTitle: "Cancel"); a.addButton(withTitle: "Don’t Save")
+        if !answers.isEmpty {
+            let n = answers.removeFirst()
+            RunLoop.main.add(Timer(timeInterval: 0.8, repeats: false) { _ in MainActor.assumeIsolated { print("SELF-TEST ASKED:", a.messageText, "→", a.buttons[n].title); fflush(stdout); a.buttons[n].performClick(nil) } }, forMode: .common)
+        }
+        switch a.runModal() {
+        case .alertFirstButtonReturn:
+            web.callAsyncJavaScript("return await save()", arguments: [:], in: nil, in: .page) { r in
+                guard (try? r.get()) as? Bool == true else { return }
+                self.settled = true
+                self.perform(#selector(self.close), with: nil, afterDelay: 0, inModes: [.common])
+            }
+            return false
+        case .alertThirdButtonReturn: drops = true; return true
+        default: return false
+        }
+    }
+    @objc private func close() { NSApp.terminate(nil) }
 
     // MARK: Opening
 
@@ -141,6 +171,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             window.title = hasBatch ? text("name") : "Huroof"
             window.representedURL = path.isEmpty ? nil : URL(fileURLWithPath: path)
             window.isDocumentEdited = body["edited"] as? Bool ?? false
+            chosen = body["chosen"] as? Int ?? 0
             replyHandler(NSNull(), nil)
         case "open": openDocument(nil); replyHandler(NSNull(), nil)
         case "part": replyHandler(NSNull(), append(text("data"), to: text("id")) ? nil : "The disk may be full.")
@@ -192,6 +223,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private func tell(_ what: String) { web.callAsyncJavaScript("menu(what)", arguments: ["what": what], in: nil, in: .page) { _ in } }
     @objc func newDocument(_ s: Any?) { tell("new") }
     @objc func addPages(_ s: Any?) { tell("add") }
+    @objc func findAgain(_ s: Any?) { tell("again") }
     @objc func saveDocument(_ s: Any?) { tell("save") }
     @objc func saveDocumentAs(_ s: Any?) { tell("saveAs") }
     @objc func exportGlyphs(_ s: Any?) { tell("export") }
@@ -200,7 +232,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     func validateMenuItem(_ m: NSMenuItem) -> Bool {
         if window.attachedSheet != nil, m.action != #selector(toggleUpdates(_:)) { return false }
         switch m.action {
-        case #selector(newDocument(_:)), #selector(addPages(_:)), #selector(saveDocument(_:)), #selector(saveDocumentAs(_:)), #selector(exportGlyphs(_:)): return hasBatch
+        case #selector(newDocument(_:)), #selector(addPages(_:)), #selector(findAgain(_:)), #selector(saveDocument(_:)), #selector(saveDocumentAs(_:)), #selector(exportGlyphs(_:)): return hasBatch
         case #selector(checkForUpdates(_:)): return !Updater.shared.isBusy
         case #selector(toggleUpdates(_:)): m.state = Updater.shared.isAutomatic ? .on : .off; return true
         default: return true
@@ -222,7 +254,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
                        item("Hide Huroof", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
                        item("Quit Huroof", #selector(NSApplication.terminate(_:)), "q")])
         add("File", [item("New Batch…", #selector(newDocument(_:)), "n", mine: true), item("Open…", #selector(openDocument(_:)), "o", mine: true), recentItem, .separator(),
-                     item("Add Pages…", #selector(addPages(_:)), "o", [.command, .shift], mine: true), .separator(),
+                     item("Add Pages…", #selector(addPages(_:)), "o", [.command, .shift], mine: true), item("Find the Glyphs Again", #selector(findAgain(_:)), mine: true), .separator(),
                      item("Save Batch", #selector(saveDocument(_:)), "s", mine: true), item("Save Batch As…", #selector(saveDocumentAs(_:)), "s", [.command, .shift], mine: true),
                      item("Export SVG…", #selector(exportGlyphs(_:)), "e", mine: true), .separator(), item("Close", #selector(NSWindow.performClose(_:)), "w")])
         add("Edit", [item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a")])
