@@ -18,4 +18,5 @@ You only need to do this once. The Open Anyway button goes away after
 about an hour. If it is not there, open Huroof again first.
 
 Needs macOS 14 or later. Your pages stay on your Mac: Huroof does not
-send anything anywhere.
+send them anywhere. It only looks on GitHub for a newer version, and
+asks you before updating.

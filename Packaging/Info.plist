@@ -8,8 +8,8 @@
 	<key>CFBundleIdentifier</key><string>com.huroof.app</string>
 	<key>CFBundleIconFile</key><string>Huroof</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.0</string>
-	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleShortVersionString</key><string>1.1</string>
+	<key>CFBundleVersion</key><string>2</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
@@ -17,8 +17,22 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSHumanReadableCopyright</key><string>Letters out of handwritten pages.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array><dict>
+		<key>UTTypeIdentifier</key><string>com.huroof.batch</string>
+		<key>UTTypeDescription</key><string>Huroof Batch</string>
+		<key>UTTypeIconFile</key><string>Huroof</string>
+		<key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+		<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>huroof</string></array></dict>
+	</dict></array>
 	<key>CFBundleDocumentTypes</key>
 	<array><dict>
+		<key>CFBundleTypeName</key><string>Huroof Batch</string>
+		<key>CFBundleTypeRole</key><string>Editor</string>
+		<key>CFBundleTypeIconFile</key><string>Huroof</string>
+		<key>LSHandlerRank</key><string>Owner</string>
+		<key>LSItemContentTypes</key><array><string>com.huroof.batch</string></array>
+	</dict><dict>
 		<key>CFBundleTypeName</key><string>Scanned pages</string>
 		<key>CFBundleTypeRole</key><string>Viewer</string>
 		<key>LSHandlerRank</key><string>Alternate</string>

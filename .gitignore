@@ -3,3 +3,4 @@ build/
 tried/
 *.dmg
 __pycache__/
+/update.json

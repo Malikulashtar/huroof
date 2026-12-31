@@ -1,0 +1,4 @@
+Save a whole batch as one file (⌘S), with every scan, choice, cut and setting, and carry on another day.
+Add pages to a batch you have already begun.
+Starting or opening another batch offers to save the one you have first.
+Huroof now updates itself.

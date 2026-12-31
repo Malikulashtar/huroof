@@ -19,13 +19,20 @@ jobs:
           hdiutil attach Huroof*.dmg -mountpoint /tmp/huroof -nobrowse -quiet
           codesign --verify --deep --strict /tmp/huroof/Huroof.app && lipo -archs /tmp/huroof/Huroof.app/Contents/MacOS/Huroof
           mkdir -p tried
-          perl -e 'alarm 240; exec @ARGV' /tmp/huroof/Huroof.app/Contents/MacOS/Huroof --self-test Test/pages.pdf tried/out.zip tried/app.png
-          perl -e 'alarm 240; exec @ARGV' /tmp/huroof/Huroof.app/Contents/MacOS/Huroof --self-test Test/pages.pdf tried/none.zip tried/continued.png continue
-          unzip -tq tried/out.zip
+          perl -e 'alarm 240; exec @ARGV' /tmp/huroof/Huroof.app/Contents/MacOS/Huroof --self-test Test/pages.pdf "$PWD/tried/out.zip" tried/app.png
+          unzip -tq tried/out.zip; ls -la tried
+      - name: Try a real update
+        run: bash Test/update.sh /tmp/huroof/Huroof.app
+      - name: Show pictures in the log
+        if: always() && github.ref != 'refs/heads/main'
+        run: for f in tried/*.png; do sips -s format jpeg -s formatOptions 60 -Z 1000 "$f" --out /tmp/p.jpg >/dev/null && echo "PICTURE $(basename "$f") $(base64 -i /tmp/p.jpg | tr -d '\n')"; done
       - name: Publish
+        if: github.ref == 'refs/heads/main'
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           V="v$(plutil -extract CFBundleShortVersionString raw Packaging/Info.plist)"
-          cp "Huroof $V.dmg" "Huroof-$V.dmg"; cp tried/app.png Huroof-on-a-Mac.png
-          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --target "$GITHUB_SHA" --title "Huroof $V" --notes "Download Huroof-$V.dmg, open it and drag Huroof to Applications. For Apple silicon and Intel Macs with macOS 14 or later. The first time, allow it under System Settings, Privacy & Security, Open Anyway."
-          gh release upload "$V" "Huroof-$V.dmg" Huroof-on-a-Mac.png --clobber
+          # A version that is out stays as it is: copies that have it would never hear of a change. Raise the version instead.
+          if gh release view "$V" >/dev/null 2>&1; then echo "::notice::$V is out already. Raise the version in Packaging/Info.plist to publish this."; exit 0; fi
+          cp "Huroof $V.dmg" "Huroof-$V.dmg"; cp tried/app.png Huroof-on-a-Mac.png; cp tried/update.png Update-question.png
+          { sed 's/^/- /' "Packaging/What is new.txt"; echo; echo "Download **Huroof-$V.dmg**, open it and drag Huroof to Applications. For Apple silicon and Intel Macs with macOS 14 or later. The first time, allow it under System Settings, Privacy & Security, Open Anyway. From version 1.1, Huroof updates itself."; } > notes.md
+          gh release create "$V" --target "$GITHUB_SHA" --title "Huroof $V" --notes-file notes.md "Huroof-$V.dmg" update.json Huroof-on-a-Mac.png Update-question.png
