@@ -25,7 +25,7 @@ Your work is kept between visits. Huroof was taught one hand (see `source/learn`
 
 The glyph lists are the text files in `source/lists`. After a change, run `python3 source/assemble.py` to rebuild `Huroof.html`.
 
-To make a new DMG, raise the version in `Packaging/Info.plist`, then double-click **Make DMG.command** on a Mac. GitHub also builds one each time the version changes, tries it out, and puts it under **Releases** if it works.
+To make a new DMG, raise the version in `Packaging/Info.plist`, then double-click **Make DMG.command** on a Mac. GitHub also builds one each time the app changes, tries it out, and puts it under **Releases** if it works.
 
 | Folder | Contents |
 |---|---|

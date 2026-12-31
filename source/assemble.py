@@ -1,7 +1,7 @@
 # Builds Huroof.html from the files in this folder. Needs only Python 3:  python3 source/assemble.py
 import json,os,re
 here=os.path.dirname(os.path.abspath(__file__));root=os.path.dirname(here);r=lambda p:open(os.path.join(here,p),encoding='utf8').read()
-titles={'01':'Marks','02':'Dots','03':'Punctuation','04':'Basic shapes','05':'Ligature bases','06':'Numerals'};order=['04','05','01','02','03','06']
+titles={'01':'Marks','02':'Dots','03':'Punctuation','04':'Basic shapes','05':'Ligatures','06':'Numerals'};order=['04','05','01','02','03','06']
 files={f[:2]:f for f in os.listdir(os.path.join(here,'lists')) if f.endswith('.txt')}
 lists=[{'title':titles.get(k,files[k][3:-4]),'text':r('lists/'+files[k])} for k in order+sorted(set(files)-set(order)) if k in files]
 node=re.compile(r'\nif\(typeof module!=="undefined"\).*')

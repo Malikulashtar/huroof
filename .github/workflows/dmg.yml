@@ -3,7 +3,7 @@ name: DMG
 on:
   workflow_dispatch:
   push:
-    paths: ["Packaging/Info.plist", "Mac/**", ".github/workflows/dmg.yml"]
+    paths: ["Huroof.html", "Packaging/**", "Mac/**", ".github/workflows/dmg.yml"]
 permissions:
   contents: write
 jobs:
