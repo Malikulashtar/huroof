@@ -84,8 +84,8 @@ async function findAgain(why){if(!S||finding)return;finding=true;titled();const 
 /** A batch that was opened shows at once, but the finders have not seen its pages yet. */
 async function warm(){const cold=S.files.filter(f=>S.pages.some(p=>p.of===f.id&&!p.warm));if(!cold.length)return;if(!crew.length)crew=finders(crews(),model());await read(cold,crew,true);for(const p of S.pages)p.warm=true}
 
-// Outlines come from the engine Huroof shares with Tarteesh. What is on show goes first.
-const SETTINGS=Float64Array.from([.55,.55,.65,.5,.6,.55,0,.25,.3,1]),SCAN={polarity:1,even:false,denoise:0,threshold:.5,noise:0,region:null};
+// Outlines come from the engine Huroof shares with Tarteesh, with the settings of a new document there. What is on show goes first.
+const TARTEESH=JSON.parse($("tarteesh").textContent),SETTINGS=Float64Array.from(Object.values(TARTEESH.settings)),SCAN={polarity:1,even:false,denoise:0,threshold:.5,noise:0,region:null};
 async function hire(){if(pool.length)return;await wasmReady;const k=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||4)-1));for(let i=0;i<k;i++){const w={job:0,done:null};const start=()=>{w.eng=engine(m=>{if(m.ready||m.edges)return;const d=w.done;w.done=null;if(m.fatal||m.error){w.eng.kill();start()}d?.(m)})};start();pool.push(w)}}
 const queue=[];
 /** Asks for the outline of a pick. Resolves when it has one, or when it cannot be made. */

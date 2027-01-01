@@ -4,3 +4,6 @@ tried/
 *.dmg
 __pycache__/
 /update.json
+/source-of-tarteesh/
+/taken/
+node_modules/
