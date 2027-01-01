@@ -1,0 +1,98 @@
+name: Follow Tarteesh
+# Looks for a new published Tarteesh. If it draws differently, Huroof gets its engine and settings, a new version number, and is released.
+on:
+  schedule: [{cron: "23 */3 * * *"}]
+  workflow_dispatch:
+  push:
+    paths: ["Tarteesh/**", ".github/workflows/tarteesh.yml"]
+concurrency: {group: "follow-${{ github.ref }}"}
+permissions: {}
+defaults: {run: {shell: bash}}
+env:
+  SWIFT: "6.0.3"
+  SDK_SHA256: 31d3585b06dd92de390bacc18527801480163188cd7473f492956b5e213a8618
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {contents: read, issues: read}
+    outputs: {changed: "${{ steps.check.outputs.changed }}", version: "${{ steps.check.outputs.version }}", same: "${{ steps.draw.outputs.same }}"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Get the published Tarteesh
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/Malikulashtar/tarteesh source-of-tarteesh
+          cd source-of-tarteesh && git sparse-checkout set --no-cone /Sources /Web /update.json && git checkout -q "$(git log -1 --format=%H -- update.json)" && git log -1 --oneline
+      - name: Does it draw differently?
+        id: check
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: |
+          python3 Tarteesh/follow.py check source-of-tarteesh | tee check.txt; . ./check.txt
+          # A version that failed is not tried again by the timer while its issue is open. Run this by hand to try again.
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && gh issue list --state open --json title --jq '.[].title' | grep -qF "Tarteesh $version could not"; then echo "Waiting: there is an open issue about $version"; changed=false; fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"; echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Compile its engine
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          grep -q "$SWIFT-RELEASE-wasm32" source-of-tarteesh/Web/build.sh || { echo "::error::Tarteesh is built with another Swift now. Change SWIFT and SDK_SHA256 in this file."; exit 1; }
+          export WASM_SDK="$RUNNER_TEMP/sdk/swift-wasm-$SWIFT-RELEASE-wasm32-unknown-wasi.artifactbundle"; export SWIFTC="$GITHUB_WORKSPACE/Tarteesh/swiftc.sh"
+          curl -fsSL -o sdk.zip "https://github.com/swiftwasm/swift/releases/download/swift-wasm-$SWIFT-RELEASE/$(basename "$WASM_SDK").zip"; echo "$SDK_SHA256  sdk.zip" | sha256sum -c
+          unzip -q sdk.zip -d "$RUNNER_TEMP/sdk"; rm sdk.zip; docker pull -q "swift:$SWIFT"
+          bash source-of-tarteesh/Web/build.sh; ls -l source-of-tarteesh/Web/engine*
+      - name: Draw the same glyphs with the old and the new one
+        if: steps.check.outputs.changed == 'true'
+        id: draw
+        run: |
+          python3 source/assemble.py; cp Huroof.html "$RUNNER_TEMP/was.html"
+          python3 Tarteesh/follow.py take source-of-tarteesh source-of-tarteesh/Web/engine.opt.wasm.gz; python3 source/assemble.py
+          npm install --silent --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.56.1; mkdir -p taken
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" CHROME="$(command -v google-chrome)" node Tarteesh/draw.js "$RUNNER_TEMP/was.html" Huroof.html Test/pages.pdf taken/before-and-now.png | tee -a "$GITHUB_OUTPUT"
+      - name: Hand over
+        if: always() && steps.draw.outcome != 'skipped'
+        run: cp source/vendor/engine.wasm.gz.b64 source/vendor/tarteesh.json taken/
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.draw.outcome != 'skipped'
+        with: {name: taken, path: taken}
+  take:
+    needs: look
+    if: needs.look.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: {contents: write, actions: write}
+    env: {GH_TOKEN: "${{ github.token }}", VERSION: "${{ needs.look.outputs.version }}", SAME: "${{ needs.look.outputs.same }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: taken, path: taken}
+      - name: Put it in Huroof
+        run: |
+          cp taken/tarteesh.json source/vendor/
+          # With the same outlines there is nothing new for anyone: only note which Tarteesh it is.
+          if [ "$SAME" = true ]; then WHAT="Draws like Tarteesh $VERSION, no change"; else cp taken/engine.wasm.gz.b64 source/vendor/; WHAT="Version $(python3 Tarteesh/follow.py raise): draw like Tarteesh $VERSION"; fi
+          python3 source/assemble.py; git diff --stat
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "$WHAT"; git push origin "HEAD:$GITHUB_REF_NAME"
+      - name: Try it on a Mac and release it
+        if: env.SAME != 'true'
+        run: |
+          SHA="$(git rev-parse HEAD)"; gh workflow run dmg.yml --ref "$GITHUB_REF_NAME"
+          for i in $(seq 1 30); do sleep 5; RUN="$(gh run list --workflow dmg.yml --commit "$SHA" --json databaseId --jq '.[0].databaseId // empty')"; [ -n "$RUN" ] && break; done
+          gh run watch "$RUN" --exit-status --interval 20 > /dev/null
+  tell:
+    needs: [look, take]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {issues: write}
+    env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TITLE: "Tarteesh ${{ needs.look.outputs.version }} could not be taken over by itself"}
+    steps:
+      - run: |
+          [ -n "$(gh issue list --state open --json title --jq '.[].title' | grep -Fx "$TITLE")" ] || gh issue create --title "$TITLE" --body "Huroof keeps drawing as before. The reason is in [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). If it got as far as drawing, \`taken\` there holds a picture of every glyph before and now."
+  awake:
+    # GitHub stops timers in a repository where nothing happens for 60 days. Turning this one on again starts the count anew.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions: {actions: write}
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/tarteesh.yml/enable"
+        env: {GH_TOKEN: "${{ github.token }}"}

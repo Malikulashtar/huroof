@@ -1,0 +1,17 @@
+{
+ "version": "2.0",
+ "engine": "older",
+ "preset": "professional",
+ "settings": {
+  "curveSmoothness": 0.55,
+  "anchorReduction": 0.55,
+  "shapePreservation": 0.65,
+  "cornerSensitivity": 0.5,
+  "handleOptimization": 0.6,
+  "detailPreservation": 0.55,
+  "strokeThickness": 0.0,
+  "cornerRounding": 0.25,
+  "strokeStraightness": 0.3,
+  "addExtrema": 1.0
+ }
+}
