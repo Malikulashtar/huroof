@@ -1,3 +1,1 @@
-Finds the glyphs far more reliably, and no longer fills empty places with wrong guesses.
-Asks to save your batch before you close Huroof.
-Batches made with an earlier version are read again by themselves. What you chose stays.
+Draws the glyphs with the engine and settings of Tarteesh 3.4.
